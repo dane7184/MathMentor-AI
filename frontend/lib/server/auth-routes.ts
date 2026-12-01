@@ -1,7 +1,7 @@
 import "server-only";
 
 import { getBackendUrl } from "@/lib/env";
-import { backendUnreachable, crossSiteRejection, errorResponse } from "@/lib/server/http";
+import { backendUnreachable, crossSiteRejection, errorResponse, relay } from "@/lib/server/http";
 import { forwardedHeaders, storeTokens, type Tokens } from "@/lib/server/session";
 
 interface AuthData extends Tokens {
@@ -52,4 +52,39 @@ export async function signIn(request: Request, backendPath: "/auth/login" | "/au
     { success: true, data: body.data.user, timestamp: new Date().toISOString() },
     { status: response.status, headers: { "Cache-Control": "no-store" } },
   );
+}
+
+/**
+ * For the steps that use an e-mailed link (password reset, address verification): passes
+ * the request to a public backend endpoint that returns no tokens, and the answer back.
+ */
+export async function forwardPublic(
+  request: Request,
+  backendPath:
+    | "/auth/password-reset/request"
+    | "/auth/password-reset/confirm"
+    | "/auth/email-verification/confirm",
+): Promise<Response> {
+  const rejection = crossSiteRejection(request);
+  if (rejection) return rejection;
+
+  let body: string;
+  try {
+    body = JSON.stringify(await request.json());
+  } catch {
+    return errorResponse(400, "MALFORMED_REQUEST", "The request body is missing or is not valid JSON.");
+  }
+
+  try {
+    return await relay(
+      await fetch(`${getBackendUrl()}/api/v1${backendPath}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(await forwardedHeaders()) },
+        body,
+        cache: "no-store",
+      }),
+    );
+  } catch {
+    return backendUnreachable();
+  }
 }

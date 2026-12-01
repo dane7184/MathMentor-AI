@@ -246,7 +246,9 @@ com.mathmentor
 ├── config/       configuration properties, JPA auditing
 ├── common/       ApiResponse envelope, exception handling, base entities, paging
 ├── security/     filter chain, JWT encoder/decoder, access tokens, CORS
-├── auth/         register / login / refresh / logout, refresh tokens
+├── auth/         register / login / refresh / logout, refresh tokens, password reset
+│                 and address verification by e-mailed link
+├── mail/         Mailer (the interface everything sends mail through) and SMTP
 ├── user/         accounts and the profile endpoint
 ├── problem/      saved problems (CRUD)
 ├── solution/     solutions and their steps, created by the math engine

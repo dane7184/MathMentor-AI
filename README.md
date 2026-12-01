@@ -5,7 +5,7 @@ results computed and verified by a symbolic math engine rather than invented by 
 
 > **Status: all roadmap phases built, and the web application uses them.** Sign in, write
 > a problem, and solve it step by step with every result checked by the math engine; graph
-> it, practise, and browse your history. Tests run in CI on every push and there is a
+> it, practise, and browse your history. A forgotten password is reset by an e-mailed link. Tests run in CI on every push and there is a
 > production setup with TLS and rate limiting ([docs/deployment.md](docs/deployment.md)).
 >
 > The tutor (explanations and chat) and photo input are built but switched off until a
@@ -44,7 +44,7 @@ Requirements: Docker Desktop (or Docker Engine with Compose v2).
 cp .env.example .env          # PowerShell: Copy-Item .env.example .env
 # edit .env: set POSTGRES_PASSWORD and JWT_SECRET (openssl rand -base64 48)
 docker compose up --build -d
-docker compose ps             # all four services should become "healthy"/"running"
+docker compose ps             # all five services should become "healthy"/"running"
 ```
 
 Then open:
@@ -53,6 +53,7 @@ Then open:
 | -------------- | ------------------------------------------- | ----------------------------------- |
 | Landing page   | http://localhost:3000                       | What the product is                 |
 | Sign in        | http://localhost:3000/login · `/register`   | Create an account first             |
+| Mail catcher   | http://localhost:8025                       | Every message the backend "sent": reset and confirmation links. Loopback only |
 | Workspace      | http://localhost:3000/workspace             | Write, solve step by step, graph    |
 | History        | http://localhost:3000/history               | Your problems and their solutions   |
 | Practice       | http://localhost:3000/practice              | Generated questions, progress       |
@@ -82,6 +83,10 @@ All configuration comes from `.env` (see [.env.example](.env.example)).
 | `LLM_VISION_MODEL`      | no       | same as `LLM_MODEL`     | backend (model that reads photos) |
 | `LLM_EFFORT`            | no       | `medium`                | backend (effort per chat reply) |
 | `LLM_REFUSAL_FALLBACK`  | no       | `true`                  | backend (retry declined requests on the provider's fallback model) |
+| `MAIL_HOST`             | no       | –                       | backend: SMTP server for password reset and address verification; empty switches both off. `.env.example` sets the development mail catcher |
+| `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_START_TLS` | no | `587`, –, –, `true` | backend (how to reach that server) |
+| `MAIL_FROM`             | with a mail host | –               | backend (the sender's address) |
+| `APP_URL`               | no       | `http://localhost:3000` | backend (where links in messages point) |
 | `STORAGE_TYPE`          | no       | `filesystem`            | backend: `filesystem` (a Docker volume) or `s3` |
 | `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY` | with `s3` | – | backend (the bucket must exist) |
 | `STORAGE_ENDPOINT`      | no       | AWS                     | backend (set for MinIO and other S3-compatible services) |
@@ -105,9 +110,9 @@ limits below suit you.
 
 ### Rate limits
 
-Sign-in endpoints are limited per client address, and the endpoints that call the language
-model or the math engine per user (`RATE_LIMIT_*` in `.env.example`; 20, 20 and 60 requests
-a minute by default). Over the limit the API answers `429` with `Retry-After`.
+Sign-in endpoints, and the ones that send or accept e-mailed links, are limited per client
+address, and the endpoints that call the language model or the math engine per user
+(`RATE_LIMIT_*` in `.env.example`; 20, 20 and 60 requests a minute by default). Over the limit the API answers `429` with `Retry-After`.
 
 ## Running tests
 

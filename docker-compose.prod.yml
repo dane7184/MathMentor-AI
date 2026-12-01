@@ -82,6 +82,15 @@ services:
       RATE_LIMIT_AUTH_PER_MINUTE: ${RATE_LIMIT_AUTH_PER_MINUTE:-20}
       RATE_LIMIT_AI_PER_MINUTE: ${RATE_LIMIT_AI_PER_MINUTE:-20}
       RATE_LIMIT_COMPUTE_PER_MINUTE: ${RATE_LIMIT_COMPUTE_PER_MINUTE:-60}
+      # A real SMTP server; with MAIL_HOST empty, passwords cannot be reset.
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_START_TLS: ${MAIL_START_TLS:-true}
+      MAIL_FROM: ${MAIL_FROM:-}
+      # Links in messages point to the public site.
+      APP_URL: https://${DOMAIN}
       STORAGE_TYPE: ${STORAGE_TYPE:-filesystem}
       STORAGE_DIRECTORY: /data/images
       STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-}

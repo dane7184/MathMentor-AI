@@ -90,6 +90,13 @@ npm run dev
   prompts that ask the model to calculate.
 - **To try the tutor locally**, set `LLM_PROVIDER=anthropic` and `LLM_API_KEY` in `.env`
   (or as environment variables for `bootRun`). Calls cost money.
+- **E-mail** is sent only through the `Mailer` interface, by `AccountEmailService`, on a
+  background thread. Tests replace it with `@MockitoBean Mailer` and set
+  `mathmentor.mail.host` (see `AccountEmailIntegrationTest`); nothing in the test suite
+  opens an SMTP connection. In Compose the `mailpit` service catches every message and
+  delivers none: read them at http://localhost:8025. Running the backend outside Docker,
+  set `MAIL_HOST=localhost`, `MAIL_PORT=1025`, `MAIL_START_TLS=false` and `MAIL_FROM` to
+  use it; without `MAIL_HOST` e-mail is off.
 - **Uploaded images** are kept in `backend/data/images` when the backend runs outside
   Docker (git-ignored), and in the `image-data` volume in Compose. Tests replace the
   vision model with `@MockitoBean VisionModel` and write to `build/test-images`.
@@ -125,7 +132,10 @@ npm run dev
 - **Browser tests** are Playwright tests in `frontend/e2e/*.spec.ts`. They drive the real
   application and start nothing themselves: run `docker compose up --build -d`, then
   `npm run test:e2e` in `frontend/` (once: `npx playwright install chromium`). Each run
-  registers two `e2e-test-*@example.com` accounts and leaves them behind. Tests start
+  registers four `e2e-test-*@example.com` accounts and leaves them behind, and uses a
+  good half of the sign-in rate limit, so a second run within a minute can be refused
+  with "Too many requests". `account-email.spec.ts` reads the links from the mail
+  catcher and is skipped when there is none. Tests start
   signed in as the account `e2e/auth.setup.ts` creates; type into a math editor with
   `typeMath` from `e2e/helpers.ts`, not a click and `keyboard.type`. They send nothing to
   the language model, so they pass with or without one configured; photo input and the

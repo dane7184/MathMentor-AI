@@ -26,6 +26,8 @@ of field name to message. Use `error.code` in code; `message` is for people.
 | 401  | `UNAUTHORIZED`          | No access token, or it is invalid, expired, or its account is gone |
 | 401  | `INVALID_CREDENTIALS`   | Wrong e-mail or password                                |
 | 401  | `INVALID_REFRESH_TOKEN` | Refresh token unknown, expired, revoked or already used |
+| 400  | `INVALID_LINK`          | The token from an e-mailed link is unknown, expired or already used |
+| 503  | `EMAIL_NOT_CONFIGURED`  | This server has no mail server, so it cannot send links |
 | 403  | `FORBIDDEN`             | Signed in, but not allowed                              |
 | 404  | `NOT_FOUND`             | No such path, or no such resource for this user         |
 | 422  | *(math engine codes)*   | The problem cannot be worked out; see [solutions](#post-apiv1problemsproblemidsolutions) |
@@ -79,13 +81,17 @@ characters; `password` 8–72 characters; `displayName` 1–80 characters.
     "tokenType": "Bearer",
     "expiresIn": 900,
     "refreshToken": "kq3...",
-    "user": { "id": "…", "email": "ada@example.com", "displayName": "Ada", "role": "STUDENT", "createdAt": "…" }
+    "user": { "id": "…", "email": "ada@example.com", "displayName": "Ada", "role": "STUDENT", "emailVerification": "PENDING", "createdAt": "…" }
   },
   "timestamp": "…"
 }
 ```
 
 `expiresIn` is the access token's lifetime in seconds. E-mail is not case-sensitive.
+`emailVerification` is `VERIFIED`, `PENDING` (a link was sent and not yet followed) or
+`UNAVAILABLE` (this server sends no e-mail). Nothing is refused to an unverified account.
+
+Registering also sends the address a confirmation link, if the server can send e-mail.
 
 ### `POST /api/v1/auth/refresh` (public)
 
@@ -100,6 +106,45 @@ token that was already used signs the user out everywhere.
 
 Same body as refresh. Revokes that refresh token. `204`, also when the token is unknown.
 The access token stays valid until it expires (at most 15 minutes).
+
+### `POST /api/v1/auth/password-reset/request` (public)
+
+```json
+{ "email": "ada@example.com" }
+```
+
+Sends a link to choose a new password, valid for one hour, if the address has an account.
+`204` either way, so the answer does not reveal who has an account. At most one message a
+minute per account; further requests are accepted and send nothing. `503
+EMAIL_NOT_CONFIGURED` when the server cannot send e-mail.
+
+The link is `<APP_URL>/reset-password?token=<token>`.
+
+### `POST /api/v1/auth/password-reset/confirm` (public)
+
+```json
+{ "token": "the token from the link", "password": "at least 8 characters" }
+```
+
+Sets the password. `204`. Every refresh token of the account is revoked, so it is signed
+out everywhere once its access tokens expire (at most 15 minutes), and its address counts
+as verified. `400 INVALID_LINK` if the token is unknown, expired or was used; a request
+that fails validation does not use the token up.
+
+### `POST /api/v1/auth/email-verification/confirm` (public)
+
+```json
+{ "token": "the token from the link" }
+```
+
+Marks the address of the token's account as verified. `204`, or `400 INVALID_LINK`. The
+link, `<APP_URL>/verify-email?token=<token>`, is valid for seven days.
+
+### `POST /api/v1/users/me/email-verification`
+
+Sends the signed-in user a new confirmation link, which replaces the earlier one. No body.
+`204`, also when the address is already verified or a link was sent in the last minute
+(nothing is sent then). `503 EMAIL_NOT_CONFIGURED` when the server cannot send e-mail.
 
 ### `GET /api/v1/users/me`
 
@@ -485,6 +530,11 @@ unchanged.
 ### `POST /api/auth/logout`
 
 Revokes the refresh token and removes the cookies. `204`.
+
+### `POST /api/auth/password-reset/request` · `/password-reset/confirm` · `/email-verification/confirm`
+
+The backend's endpoints of the same names, passed through. A successful
+`password-reset/confirm` also removes this browser's session cookies.
 
 ### `/api/backend/<path>`
 

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { newAccount, register } from "./helpers";
+import { field, newAccount, register, signedInAs } from "./helpers";
 
 // These tests are about signing in, so they start without a session.
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -16,8 +16,8 @@ test("a visitor is asked to sign in and returned to the page they wanted", async
 test("signing in with an unknown account is refused", async ({ page }) => {
   const account = newAccount();
   await page.goto("/login");
-  await page.getByLabel("E-mail").fill(account.email);
-  await page.getByLabel("Password").fill(account.password);
+  await field(page, "E-mail").fill(account.email);
+  await field(page, "Password").fill(account.password);
   await page.getByRole("button", { name: "Sign in" }).click();
 
   await expect(page.getByRole("alert")).toBeVisible();
@@ -27,7 +27,7 @@ test("signing in with an unknown account is refused", async ({ page }) => {
 test("register, sign out and sign in again", async ({ page }) => {
   const account = newAccount();
   await register(page, account);
-  await expect(page.getByText(account.email)).toBeVisible();
+  await expect(signedInAs(page, account.email)).toBeVisible();
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/$/);
@@ -37,10 +37,10 @@ test("register, sign out and sign in again", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Sign in to continue" })).toBeVisible();
 
   await page.getByRole("main").getByRole("link", { name: "Sign in" }).click();
-  await page.getByLabel("E-mail").fill(account.email);
-  await page.getByLabel("Password").fill(account.password);
+  await field(page, "E-mail").fill(account.email);
+  await field(page, "Password").fill(account.password);
   await page.getByRole("button", { name: "Sign in" }).click();
 
   await expect(page).toHaveURL(/\/history$/);
-  await expect(page.getByText(account.email)).toBeVisible();
+  await expect(signedInAs(page, account.email)).toBeVisible();
 });

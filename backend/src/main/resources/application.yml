@@ -69,6 +69,19 @@ mathmentor:
     auth-per-minute: ${RATE_LIMIT_AUTH_PER_MINUTE:20}
     ai-per-minute: ${RATE_LIMIT_AI_PER_MINUTE:20}
     compute-per-minute: ${RATE_LIMIT_COMPUTE_PER_MINUTE:60}
+  mail:
+    # The SMTP server that sends password-reset and address-verification links. Empty
+    # switches e-mail off: those endpoints answer 503 EMAIL_NOT_CONFIGURED.
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    # Require an encrypted connection. Turn off only for a local test server.
+    start-tls: ${MAIL_START_TLS:true}
+    # The sender's address. Required when a host is set.
+    from: ${MAIL_FROM:}
+    # The public address of the web application; the links in messages point to it.
+    app-url: ${APP_URL:http://localhost:3000}
   storage:
     # Where uploaded images are kept: "filesystem" (a directory) or "s3" (S3-compatible).
     type: ${STORAGE_TYPE:filesystem}

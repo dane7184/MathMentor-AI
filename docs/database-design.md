@@ -9,6 +9,7 @@ PostgreSQL 17. The schema is managed by Flyway migrations in
 | --------------------- | --------------------------------------------------------------- |
 | `V1__baseline.sql`    | Enables the `citext` extension                                   |
 | `V2__core_schema.sql` | All tables below                                                 |
+| `V7__account_email.sql` | `email_tokens`, and `users.email_verified_at` |
 | `V6__practice_questions.sql` | Adds `operation`, `variable`, `instruction` to `practice_questions`; a check on `practice_sets.topic` |
 | `V5__problem_images.sql` | `problem_images`, and `problems.image_id` |
 | `V4__chat_message_position.sql` | Adds `chat_messages.position` (explicit order within a session) |
@@ -26,6 +27,7 @@ PostgreSQL 17. The schema is managed by Flyway migrations in
 
 ```
 users ─┬─< refresh_tokens
+       ├─< email_tokens
        ├─< problem_images ──< problems          (image_id is optional, SET NULL on delete)
        ├─< problems ─┬─< solutions ──< solution_steps
        │             └─< chat_sessions        (problem_id is optional, SET NULL on delete)
@@ -51,6 +53,7 @@ is deleted, so a problem outlives the photo it was read from.
 | `password_hash` | `text`   | bcrypt                                               |
 | `display_name`  | `text`   | 1–80 characters after trimming                       |
 | `role`          | `text`   | `STUDENT` (default) or `ADMIN`                       |
+| `email_verified_at` | `timestamptz` | When the user followed an e-mailed link; null until then |
 
 **`refresh_tokens`** — one row per issued refresh token.
 
@@ -60,6 +63,17 @@ is deleted, so a problem outlives the photo it was read from.
 | `token_hash` | `text`        | Unique. SHA-256 of the token; the token is not kept |
 | `expires_at` | `timestamptz` |                                                    |
 | `revoked_at` | `timestamptz` | Null while the token is usable                      |
+
+**`email_tokens`** — one row per link sent by e-mail. A new link of a kind replaces the
+user's earlier ones.
+
+| Column       | Type          | Notes                                              |
+| ------------ | ------------- | -------------------------------------------------- |
+| `user_id`    | `uuid`        | → `users`, cascade                                  |
+| `purpose`    | `text`        | `PASSWORD_RESET` (valid one hour) or `EMAIL_VERIFICATION` (seven days) |
+| `token_hash` | `text`        | Unique. SHA-256 of the token; the token is not kept |
+| `expires_at` | `timestamptz` |                                                    |
+| `used_at`    | `timestamptz` | Null until the link is followed; a link works once  |
 
 **`problems`** — a problem a user entered.
 

@@ -1,13 +1,7 @@
 package com.mathmentor.auth;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.UUID;
 
 import com.mathmentor.common.ApiException;
@@ -27,13 +21,9 @@ public class RefreshTokenService {
 
 	private static final Logger log = LoggerFactory.getLogger(RefreshTokenService.class);
 
-	private static final int TOKEN_BYTES = 32;
-
 	private final RefreshTokenRepository tokens;
 
 	private final Duration timeToLive;
-
-	private final SecureRandom random = new SecureRandom();
 
 	public RefreshTokenService(RefreshTokenRepository tokens, AppProperties properties) {
 		this.tokens = tokens;
@@ -43,10 +33,8 @@ public class RefreshTokenService {
 	/** Creates a token for the user and returns its value, which cannot be recovered later. */
 	@Transactional
 	public String issue(UUID userId) {
-		byte[] bytes = new byte[TOKEN_BYTES];
-		this.random.nextBytes(bytes);
-		String value = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-		this.tokens.save(new RefreshToken(userId, hash(value), Instant.now().plus(this.timeToLive)));
+		String value = OpaqueTokens.generate();
+		this.tokens.save(new RefreshToken(userId, OpaqueTokens.hash(value), Instant.now().plus(this.timeToLive)));
 		return value;
 	}
 
@@ -60,7 +48,7 @@ public class RefreshTokenService {
 	@Transactional(noRollbackFor = ApiException.class)
 	public UUID consume(String value) {
 		Instant now = Instant.now();
-		RefreshToken token = this.tokens.findByTokenHash(hash(value)).orElseThrow(RefreshTokenService::invalid);
+		RefreshToken token = this.tokens.findByTokenHash(OpaqueTokens.hash(value)).orElseThrow(RefreshTokenService::invalid);
 
 		if (token.isExpired(now)) {
 			throw invalid();
@@ -77,7 +65,13 @@ public class RefreshTokenService {
 	/** Revokes a token. Unknown or already revoked tokens are ignored. */
 	@Transactional
 	public void revoke(String value) {
-		this.tokens.findByTokenHash(hash(value)).ifPresent((token) -> this.tokens.revoke(token.getId(), Instant.now()));
+		this.tokens.findByTokenHash(OpaqueTokens.hash(value)).ifPresent((token) -> this.tokens.revoke(token.getId(), Instant.now()));
+	}
+
+	/** Ends every session of the user, for when their password has changed. */
+	@Transactional
+	public void revokeAll(UUID userId) {
+		this.tokens.revokeAllForUser(userId, Instant.now());
 	}
 
 	@Transactional
@@ -88,16 +82,6 @@ public class RefreshTokenService {
 	private static ApiException invalid() {
 		return ApiException.unauthorized("INVALID_REFRESH_TOKEN",
 				"The refresh token is invalid or has expired. Sign in again.");
-	}
-
-	private static String hash(String value) {
-		try {
-			MessageDigest digest = MessageDigest.getInstance("SHA-256");
-			return HexFormat.of().formatHex(digest.digest(value.getBytes(StandardCharsets.UTF_8)));
-		}
-		catch (NoSuchAlgorithmException ex) {
-			throw new IllegalStateException("SHA-256 is required by the Java platform", ex);
-		}
 	}
 
 }

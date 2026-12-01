@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 import com.mathmentor.common.ApiException;
+import com.mathmentor.config.AppProperties;
 import com.mathmentor.security.AccessToken;
 import com.mathmentor.security.AccessTokenService;
 import com.mathmentor.user.EmailAddress;
@@ -30,23 +31,26 @@ public class AuthService {
 
 	private final RefreshTokenService refreshTokens;
 
+	private final AccountEmailService accountEmail;
+
+	private final boolean mailEnabled;
+
 	/** Compared against when the e-mail is unknown, so that case takes as long as a wrong password. */
 	private final String dummyPasswordHash;
 
 	public AuthService(UserRepository users, PasswordEncoder passwordEncoder, AccessTokenService accessTokens,
-			RefreshTokenService refreshTokens) {
+			RefreshTokenService refreshTokens, AccountEmailService accountEmail, AppProperties properties) {
 		this.users = users;
 		this.passwordEncoder = passwordEncoder;
 		this.accessTokens = accessTokens;
 		this.refreshTokens = refreshTokens;
+		this.accountEmail = accountEmail;
+		this.mailEnabled = properties.mail().enabled();
 		this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
 	}
 
 	public AuthResponse register(RegisterRequest request) {
-		if (isTooLong(request.password())) {
-			throw new ApiException(HttpStatus.BAD_REQUEST, "PASSWORD_TOO_LONG",
-					"Password is too long. Use at most 72 bytes; accented characters and emoji count as several.");
-		}
+		requireUsablePassword(request.password());
 		String email = EmailAddress.normalize(request.email());
 		if (this.users.existsByEmail(email)) {
 			throw emailTaken();
@@ -61,6 +65,7 @@ public class AuthService {
 			// Two registrations for the same address raced; the unique index decided.
 			throw emailTaken();
 		}
+		this.accountEmail.sendVerification(user);
 		return issueTokens(user);
 	}
 
@@ -94,7 +99,15 @@ public class AuthService {
 		AccessToken accessToken = this.accessTokens.issue(user);
 		String refreshToken = this.refreshTokens.issue(user.getId());
 		return new AuthResponse(accessToken.value(), "Bearer", accessToken.expiresIn().toSeconds(), refreshToken,
-				UserResponse.from(user));
+				UserResponse.from(user, this.mailEnabled));
+	}
+
+	/** Rejects a new password that bcrypt would silently cut short. */
+	static void requireUsablePassword(String password) {
+		if (isTooLong(password)) {
+			throw new ApiException(HttpStatus.BAD_REQUEST, "PASSWORD_TOO_LONG",
+					"Password is too long. Use at most 72 bytes; accented characters and emoji count as several.");
+		}
 	}
 
 	private static boolean isTooLong(String password) {

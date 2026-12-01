@@ -18,12 +18,25 @@ export function newAccount(): Account {
   };
 }
 
+/**
+ * The form field with this label that is on screen. A page the browser has just left can
+ * stay in the document, hidden, with fields of the same name.
+ */
+export function field(page: Page, label: string): Locator {
+  return page.getByLabel(label, { exact: true }).filter({ visible: true });
+}
+
+/** The signed-in user's address, as shown in the account menu. */
+export function signedInAs(page: Page, email: string): Locator {
+  return page.getByRole("banner").getByText(email, { exact: true });
+}
+
 /** Creates the account through the registration form and waits for the dashboard. */
 export async function register(page: Page, account: Account): Promise<void> {
   await page.goto("/register");
-  await page.getByLabel("Name").fill(account.displayName);
-  await page.getByLabel("E-mail").fill(account.email);
-  await page.getByLabel("Password").fill(account.password);
+  await field(page, "Name").fill(account.displayName);
+  await field(page, "E-mail").fill(account.email);
+  await field(page, "Password").fill(account.password);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 }
