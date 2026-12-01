@@ -5,6 +5,8 @@ export interface User {
   email: string;
   displayName: string;
   role: "STUDENT" | "ADMIN";
+  /** UNAVAILABLE when the server sends no e-mail, so addresses cannot be confirmed. */
+  emailVerification: "VERIFIED" | "PENDING" | "UNAVAILABLE";
   createdAt: string;
 }
 

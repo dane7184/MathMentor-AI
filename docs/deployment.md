@@ -47,6 +47,7 @@ Edit `.env`. In addition to what `.env.example` explains:
 | `POSTGRES_PASSWORD` | A long random value: `openssl rand -hex 24`                             |
 | `JWT_SECRET`        | A long random value: `openssl rand -base64 48`                          |
 | `LLM_PROVIDER`, `LLM_API_KEY` | To switch the tutor and photo reading on (optional)           |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | Your SMTP server, for password reset and address verification. Set `MAIL_START_TLS=true`. **Change these: the values in `.env.example` point at a development mail catcher that does not exist here.** Leave `MAIL_HOST` empty to run without e-mail. |
 
 Then:
 
@@ -130,13 +131,21 @@ curl https://mathmentor.example.com/api/v1/system/status      # what the backend
 
 | Variable                        | Default | Applies to                                         |
 | ------------------------------- | ------- | -------------------------------------------------- |
-| `RATE_LIMIT_AUTH_PER_MINUTE`    | 20      | Login, registration and token refresh, per client address |
+| `RATE_LIMIT_AUTH_PER_MINUTE`    | 20      | Login, registration, token refresh and e-mailed links, per client address |
 | `RATE_LIMIT_AI_PER_MINUTE`      | 20      | Explanations, tutor messages and photo uploads, per user |
 | `RATE_LIMIT_COMPUTE_PER_MINUTE` | 60      | Solving, practice and graphs, per user              |
 
 A request over the limit gets `429` with a `Retry-After` header. Students behind one
 school network share an address, so raise the first limit if a whole class signs in at
 once.
+
+**E-mail.** Password reset and address verification need an SMTP server that accepts
+STARTTLS on the port you set (usually 587); a port that expects TLS from the first byte
+(465) is not supported. Messages are sent in the background, so a wrong setting does not
+fail any request: after deploying, use "Forgot your password?" on your own account and
+check that the message arrives. Failures are in the backend log as "Could not send".
+Links point to `https://<DOMAIN>`. An account receives at most one message of each kind
+per minute. Without `MAIL_HOST` both features are off and say so.
 
 **Cost.** With a language model configured, each explanation, tutor message and photo is a
 paid call. The per-user limit caps the rate, not the total: there is no daily or monthly
@@ -157,8 +166,10 @@ Read these before putting real users on it.
   (`frontend/e2e`). Photo input, the tutor's replies and explanations are not covered,
   because they need a language model; nor are small screens or browsers other than
   Chromium.
-- **No e-mail.** There is no address verification and no password reset. A user who
-  forgets their password cannot recover the account.
+- **E-mail is plain and unconfirmed.** Messages are plain text in English, and nothing
+  tells you when one bounces or cannot be sent except the backend log. Address
+  verification is a reminder on the dashboard, not a gate: an unverified account can do
+  everything. An address cannot be changed after registration.
 - **No account deletion**, and deleting a user in the database leaves their uploaded image
   files in storage.
 - **No monitoring or alerting** beyond container health checks and logs on the server.

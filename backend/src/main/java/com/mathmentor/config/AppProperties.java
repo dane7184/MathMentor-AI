@@ -22,7 +22,7 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "mathmentor")
 public record AppProperties(@NotNull @Valid MathEngine mathEngine, @NotNull @Valid Cors cors,
 		@NotNull @Valid Security security, @NotNull @Valid Ai ai, @NotNull @Valid Storage storage,
-		@NotNull @Valid RateLimit rateLimit) {
+		@NotNull @Valid RateLimit rateLimit, @NotNull @Valid Mail mail) {
 
 	public record MathEngine(@NotBlank String baseUrl, @NotNull Duration connectTimeout,
 			@NotNull Duration readTimeout) {
@@ -83,6 +83,34 @@ public record AppProperties(@NotNull @Valid MathEngine mathEngine, @NotNull @Val
 	 */
 	public record RateLimit(boolean enabled, @Min(1) int authPerMinute, @Min(1) int aiPerMinute,
 			@Min(1) int computePerMinute) {
+	}
+
+	/**
+	 * How e-mail is sent (password reset, address verification).
+	 *
+	 * @param host the SMTP server; blank switches e-mail off
+	 * @param username blank for a server that needs no sign-in
+	 * @param startTls whether to require an encrypted connection (STARTTLS)
+	 * @param from the address messages are sent from; required when a host is set
+	 * @param appUrl the public address of the web application, which the links point to
+	 */
+	public record Mail(String host, @Min(1) int port, String username, String password, boolean startTls,
+			String from, @NotBlank String appUrl) {
+
+		public boolean enabled() {
+			return this.host != null && !this.host.isBlank();
+		}
+
+		/** The address of a page of the web application, for use in a message. */
+		public String link(String pathAndQuery) {
+			return this.appUrl.replaceAll("/+$", "") + pathAndQuery;
+		}
+
+		@AssertTrue(message = "MAIL_FROM must be set when MAIL_HOST is set")
+		public boolean isFromPresentWhenNeeded() {
+			return !enabled() || (this.from != null && !this.from.isBlank());
+		}
+
 	}
 
 	/**

@@ -28,8 +28,9 @@ import org.springframework.web.util.pattern.PathPatternParser;
 /**
  * Limits how often the costly endpoints can be called.
  * <ul>
- * <li><b>Sign-in endpoints</b>, per client address: slows password guessing and mass
- * registration, and each call costs a password hash.</li>
+ * <li><b>Sign-in endpoints</b>, per client address: slows password guessing, mass
+ * registration and guessing of e-mailed links, and each call costs a password hash or
+ * an e-mail.</li>
  * <li><b>Endpoints that call the language model</b>, per user: each call costs money.</li>
  * <li><b>Endpoints that call the math engine</b>, per user: the engine runs a few
  * computations at a time, and one user must not occupy it.</li>
@@ -42,7 +43,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
 	private static final PathPatternParser PARSER = PathPatternParser.defaultInstance;
 
 	private static final List<PathPattern> AUTH = patterns("/api/v1/auth/login", "/api/v1/auth/register",
-			"/api/v1/auth/refresh");
+			"/api/v1/auth/refresh", "/api/v1/auth/password-reset/request", "/api/v1/auth/password-reset/confirm",
+			"/api/v1/auth/email-verification/confirm", "/api/v1/users/me/email-verification");
 
 	private static final List<PathPattern> AI = patterns("/api/v1/problems/{problemId}/solutions/{solutionId}/explanation",
 			"/api/v1/tutor/sessions/{sessionId}/messages", "/api/v1/images");

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SignInPrompt } from "@/features/auth/components/sign-in-gate";
+import { VerifyEmailNotice } from "@/features/auth/components/verify-email-notice";
 import { ProblemList } from "@/features/history/components/problem-list";
 import { ProgressTable } from "@/features/practice/components/practice-home";
 import { RecentExpressions } from "@/features/workspace/components/recent-expressions";
@@ -40,21 +41,24 @@ export function DashboardOverview() {
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      <Card>
-        <CardHeader>
-          <div className="flex items-baseline justify-between gap-3">
-            <CardTitle as="h2">Recent problems</CardTitle>
-            <Link href="/history" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
-              All history
-            </Link>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <ProblemList preview={5} />
-        </CardContent>
-      </Card>
-      <ProgressTable />
+    <div className="space-y-6">
+      <VerifyEmailNotice />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <div className="flex items-baseline justify-between gap-3">
+              <CardTitle as="h2">Recent problems</CardTitle>
+              <Link href="/history" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+                All history
+              </Link>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <ProblemList preview={5} />
+          </CardContent>
+        </Card>
+        <ProgressTable />
+      </div>
     </div>
   );
 }

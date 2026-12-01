@@ -66,6 +66,14 @@ services:
       RATE_LIMIT_AUTH_PER_MINUTE: ${RATE_LIMIT_AUTH_PER_MINUTE:-20}
       RATE_LIMIT_AI_PER_MINUTE: ${RATE_LIMIT_AI_PER_MINUTE:-20}
       RATE_LIMIT_COMPUTE_PER_MINUTE: ${RATE_LIMIT_COMPUTE_PER_MINUTE:-60}
+      # Password-reset and address-verification messages. With MAIL_HOST empty they are off.
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_START_TLS: ${MAIL_START_TLS:-true}
+      MAIL_FROM: ${MAIL_FROM:-}
+      APP_URL: ${APP_URL:-http://localhost:3000}
     volumes:
       - image-data:/data/images
     ports:
@@ -81,6 +89,17 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+
+  # Development mail server: catches every message the backend sends and delivers none.
+  # Read them at http://localhost:8025. Used when MAIL_HOST=mailpit (the default in
+  # .env.example); not part of the production stack.
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      # Loopback only. 8025 is the web page; 1025 is SMTP, for a backend run outside Docker.
+      - "127.0.0.1:${MAILPIT_HOST_PORT:-8025}:8025"
+      - "127.0.0.1:${MAILPIT_SMTP_HOST_PORT:-1025}:1025"
 
   frontend:
     build: ./frontend

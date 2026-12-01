@@ -84,6 +84,8 @@ jobs:
           cp .env.example .env
           sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 16)|" .env
           sed -i "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -hex 32)|" .env
+          # The browser tests sign in many times from one address, more so when one is retried.
+          sed -i "s|^RATE_LIMIT_AUTH_PER_MINUTE=.*|RATE_LIMIT_AUTH_PER_MINUTE=100|" .env
       - name: Build and start
         run: docker compose up --build --detach --wait --wait-timeout 300
       - name: Smoke test

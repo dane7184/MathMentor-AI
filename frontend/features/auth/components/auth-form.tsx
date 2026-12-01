@@ -84,6 +84,14 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         required
       />
 
+      {mode === "login" && (
+        <p className="-mt-2 text-right text-sm">
+          <Link href="/forgot-password" className="font-medium text-primary underline-offset-4 hover:underline">
+            Forgot your password?
+          </Link>
+        </p>
+      )}
+
       {/* Field errors are shown on the fields; anything else (wrong password, ...) here. */}
       {!hasFieldErrors && <ErrorNotice error={submit.error} />}
 

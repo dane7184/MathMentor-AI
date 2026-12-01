@@ -1,5 +1,7 @@
 package com.mathmentor.user;
 
+import java.time.Instant;
+
 import com.mathmentor.common.AuditedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -25,6 +27,10 @@ public class User extends AuditedEntity {
 	@Column(nullable = false)
 	private Role role = Role.STUDENT;
 
+	/** When the user proved the address is theirs; null until then. */
+	@Column(name = "email_verified_at")
+	private Instant emailVerifiedAt;
+
 	protected User() {
 	}
 
@@ -40,6 +46,21 @@ public class User extends AuditedEntity {
 
 	public String getPasswordHash() {
 		return this.passwordHash;
+	}
+
+	public void setPasswordHash(String passwordHash) {
+		this.passwordHash = passwordHash;
+	}
+
+	public boolean isEmailVerified() {
+		return this.emailVerifiedAt != null;
+	}
+
+	/** Records that the user controls the address. Keeps the first time if called again. */
+	public void markEmailVerified(Instant now) {
+		if (this.emailVerifiedAt == null) {
+			this.emailVerifiedAt = now;
+		}
 	}
 
 	public String getDisplayName() {

@@ -71,6 +71,15 @@ export const auth = {
   register: (details: { email: string; password: string; displayName: string }) =>
     request<User>("/api/auth/register", { method: "POST", json: details }),
   logout: () => request<void>("/api/auth/logout", { method: "POST", json: {} }),
+  /** Asks for a reset link. Succeeds whether or not the address has an account. */
+  requestPasswordReset: (email: string) =>
+    request<void>("/api/auth/password-reset/request", { method: "POST", json: { email } }),
+  /** Sets a new password with the token from a reset link. Signs this browser out. */
+  resetPassword: (details: { token: string; password: string }) =>
+    request<void>("/api/auth/password-reset/confirm", { method: "POST", json: details }),
+  /** Confirms an address with the token from a verification link. */
+  confirmEmail: (token: string) =>
+    request<void>("/api/auth/email-verification/confirm", { method: "POST", json: { token } }),
   /** The signed-in user, or null if nobody is signed in. */
   async currentUser(signal?: AbortSignal): Promise<User | null> {
     try {
