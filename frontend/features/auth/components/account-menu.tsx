@@ -42,10 +42,14 @@ export function AccountMenu() {
 
   return (
     <div className="flex items-center justify-between gap-2 lg:flex-col lg:items-stretch">
-      <div className="min-w-0 px-1">
-        <p className="truncate text-sm font-medium">{session.user.displayName}</p>
-        <p className="truncate text-xs text-muted-foreground">{session.user.email}</p>
-      </div>
+      <Link
+        href="/account"
+        aria-label={`Account: ${session.user.displayName}, ${session.user.email}`}
+        className="block min-w-0 rounded-lg px-1 py-0.5 hover:bg-muted"
+      >
+        <span className="block truncate text-sm font-medium">{session.user.displayName}</span>
+        <span className="block truncate text-xs text-muted-foreground">{session.user.email}</span>
+      </Link>
       <Button
         variant="ghost"
         size="sm"

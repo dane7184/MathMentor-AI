@@ -60,6 +60,7 @@ Then open:
 | Tutor          | http://localhost:3000/tutor                 | Chat (needs a language model)       |
 | Formulas       | http://localhost:3000/formulas              | Searchable formula reference        |
 | Dashboard      | http://localhost:3000/dashboard             | Recent work, live service status    |
+| Account        | http://localhost:3000/account               | Your details; delete your account   |
 | Backend status | http://localhost:8080/api/v1/system/status  | Probes PostgreSQL and math engine   |
 | Backend health | http://localhost:8080/actuator/health       | Used by the container health check  |
 | Math engine    | http://localhost:8000/health                | Loopback only; docs at `/docs`      |

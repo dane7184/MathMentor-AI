@@ -25,11 +25,15 @@ public class UserController {
 
 	private final AccountEmailService accountEmail;
 
+	private final AccountDeletionService accountDeletion;
+
 	private final boolean mailEnabled;
 
-	public UserController(UserService userService, AccountEmailService accountEmail, AppProperties properties) {
+	public UserController(UserService userService, AccountEmailService accountEmail,
+			AccountDeletionService accountDeletion, AppProperties properties) {
 		this.userService = userService;
 		this.accountEmail = accountEmail;
+		this.accountDeletion = accountDeletion;
 		this.mailEnabled = properties.mail().enabled();
 	}
 
@@ -50,6 +54,16 @@ public class UserController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void resendEmailVerification(@AuthenticationPrincipal Jwt jwt) {
 		this.accountEmail.resendVerification(CurrentUser.id(jwt));
+	}
+
+	/**
+	 * Deletes the caller's account and everything in it. A POST with the password in the
+	 * body rather than a DELETE, whose body proxies may drop.
+	 */
+	@PostMapping("/me/deletion")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void deleteMe(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody DeleteAccountRequest request) {
+		this.accountDeletion.delete(CurrentUser.id(jwt), request.password());
 	}
 
 }

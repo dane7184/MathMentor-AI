@@ -8,7 +8,7 @@ export interface Account {
   password: string;
 }
 
-/** A fresh account for one test run. Accounts cannot be deleted, so each is left behind. */
+/** A fresh account for one test run. It is left behind unless the test deletes it. */
 export function newAccount(): Account {
   const id = randomBytes(6).toString("hex");
   return {

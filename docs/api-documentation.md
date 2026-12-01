@@ -29,6 +29,7 @@ of field name to message. Use `error.code` in code; `message` is for people.
 | 400  | `INVALID_LINK`          | The token from an e-mailed link is unknown, expired or already used |
 | 503  | `EMAIL_NOT_CONFIGURED`  | This server has no mail server, so it cannot send links |
 | 403  | `FORBIDDEN`             | Signed in, but not allowed                              |
+| 403  | `WRONG_PASSWORD`        | Deleting the account was asked for with the wrong password |
 | 404  | `NOT_FOUND`             | No such path, or no such resource for this user         |
 | 422  | *(math engine codes)*   | The problem cannot be worked out; see [solutions](#post-apiv1problemsproblemidsolutions) |
 | 400  | `EMPTY_FILE`            | The uploaded file has no content                        |
@@ -157,6 +158,18 @@ The signed-in account, in the `user` format above.
 ```
 
 Returns the updated account.
+
+### `POST /api/v1/users/me/deletion`
+
+```json
+{ "password": "the account's current password" }
+```
+
+Deletes the caller's account for good, with its problems and solutions, uploaded images
+and their files, practice sets and tutor conversations. `204`. `403 WRONG_PASSWORD`
+deletes nothing. Access tokens already issued stay valid until they expire (at most 15
+minutes) but open nothing: every endpoint answers `401` or finds no data. The address can
+be registered again afterwards.
 
 ### `POST /api/v1/problems`
 

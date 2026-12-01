@@ -170,8 +170,11 @@ Read these before putting real users on it.
   tells you when one bounces or cannot be sent except the backend log. Address
   verification is a reminder on the dashboard, not a gate: an unverified account can do
   everything. An address cannot be changed after registration.
-- **No account deletion**, and deleting a user in the database leaves their uploaded image
-  files in storage.
+- **Deleting a user in the database leaves their image files.** Users delete their own
+  accounts on the Account page, which removes the files too. If you delete a row from
+  `users` yourself, the rest of the database follows but the uploaded image files stay in
+  storage. A file that could not be removed during a deletion is named in the backend log
+  ("Could not delete stored image") and is not retried.
 - **No monitoring or alerting** beyond container health checks and logs on the server.
 - **Access tokens cannot be revoked.** Signing out revokes the refresh token; an access
   token stays valid until it expires, at most 15 minutes.
