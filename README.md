@@ -100,8 +100,8 @@ All configuration comes from `.env` (see [.env.example](.env.example)).
 
 Set `LLM_PROVIDER=anthropic` and `LLM_API_KEY=<your key>` in `.env`, then
 `docker compose up -d backend`. Each explanation, each chat reply and each uploaded photo
-is a paid API call, and the API has no rate limiting yet, so do not expose it publicly
-with a key configured unless the rate limits below suit you.
+is a paid API call, so do not expose it publicly with a key configured unless the rate
+limits below suit you.
 
 ### Rate limits
 
@@ -126,6 +126,7 @@ cd frontend && npm ci && npm run lint && npm run typecheck && npm test && npm ru
 
 # The whole stack, once it is running (docker compose up)
 python scripts/smoke_test.py
+cd frontend && npx playwright install chromium && npm run test:e2e   # in a real browser
 ```
 
 CI runs all of these on every push and pull request.

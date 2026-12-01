@@ -152,9 +152,11 @@ Read these before putting real users on it.
 - **One instance of everything.** Rate-limit counters are in the backend's memory, and the
   sharing of token refreshes is in the frontend's, so a second instance of either would
   need a shared store first.
-- **No automated browser tests.** The web application was checked end to end in a real
-  browser by hand-run script when it was connected, but nothing in CI drives a browser;
-  CI covers the API and the frontend's unit tests.
+- **Browser tests cover the main paths only.** CI drives a real browser through signing
+  in, solving, graphs, history, practice and the formula reference
+  (`frontend/e2e`). Photo input, the tutor's replies and explanations are not covered,
+  because they need a language model; nor are small screens or browsers other than
+  Chromium.
 - **No e-mail.** There is no address verification and no password reset. A user who
   forgets their password cannot recover the account.
 - **No account deletion**, and deleting a user in the database leaves their uploaded image
