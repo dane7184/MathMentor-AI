@@ -3,3 +3,7 @@ node_modules
 .env*
 Dockerfile
 README.md
+e2e
+playwright.config.ts
+test-results
+playwright-report

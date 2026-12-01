@@ -69,6 +69,7 @@ npm run dev
 | Backend     | `./gradlew test`                          | Integration tests start PostgreSQL in Docker |
 | Math engine | `.venv/Scripts/python -m pytest`          |                                          |
 | Frontend    | `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` | Vitest + Testing Library, jsdom |
+| Browser     | `npm run test:e2e` (in `frontend/`)       | Playwright, against a running stack      |
 
 ## Conventions
 
@@ -97,8 +98,8 @@ npm run dev
   because they register many users from one address. When adding an endpoint that calls
   the language model or the math engine, add its path to `RateLimitFilter`.
 - **CI** (`.github/workflows/ci.yml`) runs the three test suites, then builds the images,
-  starts the stack and runs `scripts/smoke_test.py`. Run that script locally after
-  `docker compose up` to check a change end to end.
+  starts the stack and runs `scripts/smoke_test.py` and the browser tests against it. Run
+  both locally after `docker compose up` to check a change end to end.
 - **Configuration** is read from environment variables. Add new ones to `.env.example`,
   `docker-compose.yml` and the README table.
 - **Frontend**: Next.js 16 differs from older versions (Cache Components are enabled).
@@ -121,9 +122,14 @@ npm run dev
 - **A screen that needs an account** wraps its content in `<SignedIn reason="...">`, which
   shows a sign-in prompt to anyone else. Pass it elements, not a function: pages are
   Server Components and cannot hand functions to Client Components.
-- **Checking the web application end to end** needs a browser. There is no browser test
-  in the repository; after a change to a screen, run through it by hand against
-  `docker compose up`.
+- **Browser tests** are Playwright tests in `frontend/e2e/*.spec.ts`. They drive the real
+  application and start nothing themselves: run `docker compose up --build -d`, then
+  `npm run test:e2e` in `frontend/` (once: `npx playwright install chromium`). Each run
+  registers two `e2e-test-*@example.com` accounts and leaves them behind. Tests start
+  signed in as the account `e2e/auth.setup.ts` creates; type into a math editor with
+  `typeMath` from `e2e/helpers.ts`, not a click and `keyboard.type`. They send nothing to
+  the language model, so they pass with or without one configured; photo input and the
+  tutor's replies still need checking by hand.
 - **Math engine**: routers in `app/api/routes`, calculation code in `app/services`,
   request/response models in `app/schemas`. Never `eval()` user input.
 - **Adding an engine operation**: write a handler in `services/operations.py`, register it
