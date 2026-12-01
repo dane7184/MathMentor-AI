@@ -32,11 +32,11 @@ class SystemStatusIntegrationTest {
 	JdbcTemplate jdbcTemplate;
 
 	@Test
-	void flywayAppliesTheBaselineMigration() {
+	void flywayAppliesEveryMigration() {
 		Integer applied = this.jdbcTemplate
-			.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE version = '1' AND success", Integer.class);
+			.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success", Integer.class);
 
-		assertThat(applied).isEqualTo(1);
+		assertThat(applied).isEqualTo(2);
 	}
 
 	@Test

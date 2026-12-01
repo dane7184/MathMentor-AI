@@ -39,16 +39,18 @@ python -m venv .venv
 On Linux/macOS use `.venv/bin/python`.
 
 **Backend** (http://localhost:8080). It defaults to the database at `localhost:5433` and
-the math engine at `localhost:8000`; only the password must be supplied:
+the math engine at `localhost:8000`; the database password and the token signing key must
+be supplied (the application refuses to start without them):
 
 ```powershell
 cd backend
 $env:DATABASE_PASSWORD = "<POSTGRES_PASSWORD from .env>"
+$env:JWT_SECRET = "<JWT_SECRET from .env>"
 .\gradlew.bat bootRun
 ```
 
 ```bash
-cd backend && DATABASE_PASSWORD=<POSTGRES_PASSWORD from .env> ./gradlew bootRun
+cd backend && DATABASE_PASSWORD=<POSTGRES_PASSWORD from .env> JWT_SECRET=<JWT_SECRET from .env> ./gradlew bootRun
 ```
 
 **Frontend** (http://localhost:3000). Defaults to the backend at `http://localhost:8080`;
@@ -64,7 +66,7 @@ npm run dev
 
 | App         | Command                                   | Notes                                    |
 | ----------- | ----------------------------------------- | ---------------------------------------- |
-| Backend     | `./gradlew test`                          | Integration test starts PostgreSQL in Docker |
+| Backend     | `./gradlew test`                          | Integration tests start PostgreSQL in Docker |
 | Math engine | `.venv/Scripts/python -m pytest`          |                                          |
 | Frontend    | `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` | Vitest + Testing Library, jsdom |
 
@@ -73,6 +75,12 @@ npm run dev
 - **Database changes** go in a new Flyway file,
   `backend/src/main/resources/db/migration/V<n>__<description>.sql`. Never edit a
   migration that has been applied.
+- **Backend endpoints** require a valid access token unless their path is added to
+  `SecurityConfig.PUBLIC_ENDPOINTS`. Get the caller with `@AuthenticationPrincipal Jwt jwt`
+  and `CurrentUser.id(jwt)`, and scope every query to that id. Report failures by throwing
+  `ApiException`; do not build error responses in controllers.
+- **Backend API tests** extend `ApiIntegrationTest`, which runs the real security filter
+  chain against PostgreSQL; `ApiTestClient.newUser()` gives a signed-in user.
 - **Configuration** is read from environment variables. Add new ones to `.env.example`,
   `docker-compose.yml` and the README table.
 - **Frontend**: Next.js 16 differs from older versions (Cache Components are enabled).

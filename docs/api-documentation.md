@@ -14,9 +14,120 @@ Every `/api/v1` endpoint returns:
 ```
 
 On failure, `success` is `false`, `data` is absent and `error` holds
-`{ "code": "...", "message": "..." }`.
+`{ "code": "...", "message": "..." }`. For `VALIDATION_ERROR` it also has `fields`, a map
+of field name to message. Use `error.code` in code; `message` is for people.
 
-### `GET /api/v1/system/status`
+| HTTP | `error.code`            | When                                                   |
+| ---- | ----------------------- | ------------------------------------------------------ |
+| 400  | `VALIDATION_ERROR`      | A field is missing or invalid (see `error.fields`)      |
+| 400  | `MALFORMED_REQUEST`     | The body is missing or is not valid JSON                |
+| 400  | `INVALID_PARAMETER`     | A path or query parameter has the wrong type            |
+| 400  | `PASSWORD_TOO_LONG`     | Password is over 72 bytes in UTF-8                      |
+| 401  | `UNAUTHORIZED`          | No access token, or it is invalid, expired, or its account is gone |
+| 401  | `INVALID_CREDENTIALS`   | Wrong e-mail or password                                |
+| 401  | `INVALID_REFRESH_TOKEN` | Refresh token unknown, expired, revoked or already used |
+| 403  | `FORBIDDEN`             | Signed in, but not allowed                              |
+| 404  | `NOT_FOUND`             | No such path, or no such resource for this user         |
+| 405  | `METHOD_NOT_ALLOWED`    | The path exists but not with this method                |
+| 409  | `EMAIL_TAKEN`           | Registering an address that already has an account      |
+| 500  | `INTERNAL_ERROR`        | Unexpected failure; details are in the server log only  |
+
+### Authentication
+
+Send the access token on every request except the ones marked public:
+
+```
+Authorization: Bearer <accessToken>
+```
+
+Access tokens last 15 minutes. When one expires, exchange the refresh token for a new
+pair. A refresh token can be used once; store the new one each time.
+
+### `POST /api/v1/auth/register` (public)
+
+```json
+{ "email": "ada@example.com", "password": "at least 8 characters", "displayName": "Ada" }
+```
+
+`201` with the same body as login. `email` must be a valid address of at most 254
+characters; `password` 8–72 characters; `displayName` 1–80 characters.
+
+### `POST /api/v1/auth/login` (public)
+
+```json
+{ "email": "ada@example.com", "password": "..." }
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "accessToken": "eyJ...",
+    "tokenType": "Bearer",
+    "expiresIn": 900,
+    "refreshToken": "kq3...",
+    "user": { "id": "…", "email": "ada@example.com", "displayName": "Ada", "role": "STUDENT", "createdAt": "…" }
+  },
+  "timestamp": "…"
+}
+```
+
+`expiresIn` is the access token's lifetime in seconds. E-mail is not case-sensitive.
+
+### `POST /api/v1/auth/refresh` (public)
+
+```json
+{ "refreshToken": "kq3..." }
+```
+
+Returns a new pair in the login format and invalidates the token that was sent. Sending a
+token that was already used signs the user out everywhere.
+
+### `POST /api/v1/auth/logout` (public)
+
+Same body as refresh. Revokes that refresh token. `204`, also when the token is unknown.
+The access token stays valid until it expires (at most 15 minutes).
+
+### `GET /api/v1/users/me`
+
+The signed-in account, in the `user` format above.
+
+### `PATCH /api/v1/users/me`
+
+```json
+{ "displayName": "Ada Lovelace" }
+```
+
+Returns the updated account.
+
+### `POST /api/v1/problems`
+
+```json
+{ "inputLatex": "x^2-5x+6=0", "title": "Optional title" }
+```
+
+`201` with the problem. `inputLatex` is required, at most 4000 characters; `title` at most
+200.
+
+```json
+{ "id": "…", "title": null, "inputLatex": "x^2-5x+6=0", "source": "TYPED", "topic": null, "createdAt": "…", "updatedAt": "…" }
+```
+
+### `GET /api/v1/problems?page=0&size=20`
+
+The caller's problems, newest first. `page` is zero-based; `size` is 1–100 (values outside
+the range are clamped).
+
+```json
+{ "items": [ { "id": "…" } ], "page": 0, "size": 20, "totalItems": 3, "totalPages": 1 }
+```
+
+### `GET /api/v1/problems/{id}` · `DELETE /api/v1/problems/{id}`
+
+Read or delete one problem. Delete returns `204`. A problem that belongs to someone else
+is reported as `404`.
+
+### `GET /api/v1/system/status` (public)
 
 Probes each dependency and reports the result. Always HTTP 200; read `data.status`.
 
@@ -39,7 +150,7 @@ Probes each dependency and reports the result. Always HTTP 200; read `data.statu
 `data.status` is `UP` when every component is up, otherwise `DEGRADED`.
 Component `status` is `UP` or `DOWN`.
 
-### `GET /actuator/health`
+### `GET /actuator/health` (public)
 
 Spring Boot health endpoint, used by the container health check.
 

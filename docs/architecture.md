@@ -50,6 +50,22 @@ The frontend has three pages and the pieces they share:
 Nothing is solved yet: the workspace produces LaTeX and stops there. Solving connects in
 Phase 4 (engine operations) and Phase 5 (explanations).
 
+## What exists after Phase 3
+
+The backend has accounts, authentication and the first resource API. See
+[api-documentation.md](api-documentation.md) for the endpoints and
+[database-design.md](database-design.md) for the schema.
+
+- **Accounts**: register, sign in, refresh, sign out, read and update the own profile.
+- **Problems**: create, list, read and delete saved problems, private to their owner.
+- **Schema** for solutions, tutor chat and practice, with entities and repositories but no
+  endpoints: nothing produces that data until Phases 4, 5 and 7.
+- **One error format**: every failure, including security failures and unknown paths, is
+  returned in the `ApiResponse` envelope with a stable `error.code`.
+
+The frontend does not call any of this yet. Saved expressions still live in the browser;
+moving them to `/api/v1/problems` needs sign-in pages, which are not built.
+
 ## Frontend layout
 
 ```
@@ -82,14 +98,25 @@ repository, DTOs and entities as they are added:
 
 ```
 com.mathmentor
-├── config/       configuration properties, CORS
-├── common/       ApiResponse envelope (exception handling arrives in Phase 3)
+├── config/       configuration properties, JPA auditing
+├── common/       ApiResponse envelope, exception handling, base entities, paging
+├── security/     filter chain, JWT encoder/decoder, access tokens, CORS
+├── auth/         register / login / refresh / logout, refresh tokens
+├── user/         accounts and the profile endpoint
+├── problem/      saved problems (CRUD)
+├── solution/     solutions and their steps   (entities only until Phase 4)
+├── tutor/        chat sessions and messages  (entities only until Phase 5)
+├── practice/     practice sets and attempts  (entities only until Phase 7)
 ├── system/       system status endpoint
 └── mathengine/   HTTP client for the Python service
 ```
 
-`security/`, `auth/`, `user/`, `problem/`, `solution/`, `tutor/`, `practice/` and
-`storage/` are created in the phase that implements them, rather than as empty packages.
+`storage/` is created in the phase that implements it.
+
+An aggregate owns its children through JPA relations (`Solution` → steps, `PracticeSet` →
+questions), so they are saved and deleted together. References between aggregates are
+plain ids (`Problem.userId`, `Solution.problemId`); ownership is enforced by scoping every
+query to the user id, and cascading deletes are done by the database's foreign keys.
 
 ## Decisions
 
@@ -116,8 +143,26 @@ on the server. TanStack Query manages those requests in the browser.
 **PostgreSQL uses host port 5433.** This avoids clashing with a locally installed
 PostgreSQL on 5432. Inside the Compose network the port is still 5432.
 
-**Spring Security is not on the classpath yet.** Adding it locks every endpoint by
-default; it is introduced together with JWT authentication in Phase 3.
+**Access token plus rotating refresh token.** Sign-in returns a JWT access token (HS256,
+15 minutes, carries the user id and role) and an opaque refresh token (30 days). The API
+is stateless: it reads `Authorization: Bearer <token>` and keeps no session. A refresh
+token works once; using it returns a new pair. If a used token is presented again it has
+been copied, so all of that user's refresh tokens are revoked. Only SHA-256 hashes of
+refresh tokens are stored, and passwords are hashed with bcrypt.
+
+**Tokens are returned in the response body, not set as cookies.** The planned consumer is
+the Next.js server, which will keep them in an httpOnly cookie of its own and attach the
+access token when it calls the backend, so tokens never reach browser JavaScript. With no
+cookies involved, CSRF protection is switched off in the backend.
+
+**Deny by default.** Every endpoint needs a valid access token unless it is listed in
+`SecurityConfig.PUBLIC_ENDPOINTS` (auth, system status, health).
+
+**Other users' data is "not found", not "forbidden".** Lookups are scoped to the caller,
+so the API does not reveal whether an id belonging to someone else exists.
+
+**No rate limiting yet.** Login and registration are not throttled. This must be added
+before the API is exposed publicly (it is the reason Redis is in the brief).
 
 **UI primitives are written in the shadcn/ui style, by hand.** `components/ui/` uses the
 same building blocks as shadcn/ui (class-variance-authority, tailwind-merge, Radix Slot)

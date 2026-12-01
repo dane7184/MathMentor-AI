@@ -3,10 +3,11 @@
 An AI mathematics tutor that teaches students how to solve problems step by step, with
 results computed and verified by a symbolic math engine rather than invented by an LLM.
 
-> **Status: Phase 2 (frontend foundation).** The three applications, the database and the
-> Docker setup talk to each other, and the frontend has its design system, landing page,
-> dashboard and math workspace. Problems can be written and previewed; nothing is solved
-> yet (no auth, solving, tutor, image recognition or practice). See [Roadmap](#roadmap).
+> **Status: Phase 3 (backend foundation).** The frontend has its design system, landing
+> page, dashboard and math workspace. The backend has accounts with JWT authentication,
+> the database schema, and a REST API for accounts and saved problems. The frontend does
+> not use accounts yet, and nothing is solved yet (no solving, tutor, image recognition
+> or practice). See [Roadmap](#roadmap).
 
 ## Architecture
 
@@ -36,7 +37,7 @@ Requirements: Docker Desktop (or Docker Engine with Compose v2).
 
 ```bash
 cp .env.example .env          # PowerShell: Copy-Item .env.example .env
-# edit .env and set POSTGRES_PASSWORD
+# edit .env: set POSTGRES_PASSWORD and JWT_SECRET (openssl rand -base64 48)
 docker compose up --build -d
 docker compose ps             # all four services should become "healthy"/"running"
 ```
@@ -64,6 +65,7 @@ All configuration comes from `.env` (see [.env.example](.env.example)).
 | `POSTGRES_DB`           | yes      | –                       | postgres, backend           |
 | `POSTGRES_USER`         | yes      | –                       | postgres, backend           |
 | `POSTGRES_PASSWORD`     | yes      | –                       | postgres, backend           |
+| `JWT_SECRET`            | yes      | –                       | backend (signs access tokens; 32+ characters) |
 | `POSTGRES_HOST_PORT`    | no       | `5433`                  | host port for PostgreSQL    |
 | `BACKEND_HOST_PORT`     | no       | `8080`                  | host port for the API       |
 | `MATH_ENGINE_HOST_PORT` | no       | `8000`                  | host port for the engine    |
@@ -71,8 +73,8 @@ All configuration comes from `.env` (see [.env.example](.env.example)).
 | `CORS_ALLOWED_ORIGINS`  | no       | `http://localhost:3000` | backend                     |
 | `MATH_ENGINE_LOG_LEVEL` | no       | `INFO`                  | math engine                 |
 
-Variables for authentication, the LLM provider and file storage are listed in
-`.env.example` as reserved; nothing reads them yet.
+Variables for the LLM provider and file storage are listed in `.env.example` as reserved;
+nothing reads them yet.
 
 ## Running tests
 
@@ -97,7 +99,7 @@ Running each service without Docker is covered in
 
 1. **Project initialization** – done
 2. **Frontend foundation** (design system, landing page, dashboard, math workspace) – done
-3. Backend foundation (authentication, entities, REST API, migrations)
+3. **Backend foundation** (authentication, entities, REST API, migrations) – done
 4. Mathematics engine (SymPy operations, verification)
 5. AI tutor (provider abstraction, structured solutions, tutor chat)
 6. Image recognition

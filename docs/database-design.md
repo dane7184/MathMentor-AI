@@ -3,26 +3,89 @@
 PostgreSQL 17. The schema is managed by Flyway migrations in
 `backend/src/main/resources/db/migration`; Hibernate only validates against it.
 
-## Current state
+## Migrations
 
-| Migration          | Contents                                                      |
-| ------------------ | ------------------------------------------------------------- |
-| `V1__baseline.sql` | Enables the `citext` extension (case-insensitive e-mail later) |
+| Migration             | Contents                                                        |
+| --------------------- | --------------------------------------------------------------- |
+| `V1__baseline.sql`    | Enables the `citext` extension                                   |
+| `V2__core_schema.sql` | All tables below                                                 |
 
-There are no application tables yet.
-
-## Planned (Phase 3)
-
-Entities: User, Problem, Solution, SolutionStep, ChatSession, ChatMessage, PracticeSet,
-PracticeQuestion, PracticeAttempt.
-
-Conventions the tables will follow:
+## Conventions
 
 - UUID primary keys (`gen_random_uuid()`).
-- `created_at` / `updated_at` as `timestamptz`.
-- Foreign keys with explicit `ON DELETE` behaviour, and an index on every foreign key.
-- `CHECK` constraints or enums for status-like columns.
-- `jsonb` for structured data that is read as a whole (e.g. concepts, formulas).
+- `created_at` on every table; `updated_at` on rows that can change. Both `timestamptz`.
+- Every foreign key has explicit `ON DELETE` behaviour and an index.
+- `CHECK` constraints for status-like columns; the matching Java enums are stored as text.
+- `jsonb` for structured data that is read as a whole (`solutions.concepts`).
 
-The table definitions and relationship diagram are added to this document together with
-the migrations that create them.
+## Relationships
+
+```
+users ─┬─< refresh_tokens
+       ├─< problems ─┬─< solutions ──< solution_steps
+       │             └─< chat_sessions        (problem_id is optional, SET NULL on delete)
+       ├─< chat_sessions ──< chat_messages
+       ├─< practice_sets ──< practice_questions ──< practice_attempts
+       └─< practice_attempts
+```
+
+Deleting a user deletes everything they own (`ON DELETE CASCADE` throughout). The one
+exception is `chat_sessions.problem_id`, which is set to null when its problem is deleted,
+so a conversation outlives the problem it started from.
+
+## Tables
+
+### In use
+
+**`users`** — accounts.
+
+| Column          | Type     | Notes                                               |
+| --------------- | -------- | --------------------------------------------------- |
+| `email`         | `citext` | Unique, case-insensitive. Stored lower-case.         |
+| `password_hash` | `text`   | bcrypt                                               |
+| `display_name`  | `text`   | 1–80 characters after trimming                       |
+| `role`          | `text`   | `STUDENT` (default) or `ADMIN`                       |
+
+**`refresh_tokens`** — one row per issued refresh token.
+
+| Column       | Type          | Notes                                              |
+| ------------ | ------------- | -------------------------------------------------- |
+| `user_id`    | `uuid`        | → `users`, cascade                                  |
+| `token_hash` | `text`        | Unique. SHA-256 of the token; the token is not kept |
+| `expires_at` | `timestamptz` |                                                    |
+| `revoked_at` | `timestamptz` | Null while the token is usable                      |
+
+**`problems`** — a problem a user entered.
+
+| Column        | Type   | Notes                                                    |
+| ------------- | ------ | -------------------------------------------------------- |
+| `user_id`     | `uuid` | → `users`, cascade. Indexed with `created_at DESC`.       |
+| `title`       | `text` | Optional                                                  |
+| `input_latex` | `text` | 1–4000 characters                                         |
+| `source`      | `text` | `TYPED` (default) or `IMAGE`                              |
+| `topic`       | `text` | Null until topic detection exists (Phase 5)               |
+
+### Created, not written to yet
+
+These have entities and repositories, and a test that round-trips them, but no feature
+produces rows until the phase noted. Expect their columns to be refined by a later
+migration when that feature is built.
+
+| Table                | Purpose                                                        | Phase |
+| -------------------- | -------------------------------------------------------------- | ----- |
+| `solutions`          | Result of one engine operation on a problem: `operation`, `status` (`PENDING`/`COMPLETED`/`FAILED`), `final_answer_latex`, `verified`, `concepts` (jsonb array), `error_message` | 4 |
+| `solution_steps`     | Ordered steps of a solution: `step_number` (unique per solution), `expression_latex`, `explanation`, `verified` | 4 |
+| `chat_sessions`      | A tutor conversation, optionally about one problem               | 5 |
+| `chat_messages`      | Messages of a session: `role` (`USER`/`ASSISTANT`), `content`    | 5 |
+| `practice_sets`      | Generated question set: `topic`, `difficulty` (`EASY`/`MEDIUM`/`HARD`) | 7 |
+| `practice_questions` | Ordered questions of a set: `position` (unique per set), `question_latex`, `answer_latex` | 7 |
+| `practice_attempts`  | A user's answer to a question: `answer_latex`, `correct`         | 7 |
+
+## Notes
+
+- **E-mail comparison.** `citext` makes the unique index case-insensitive, but a query
+  parameter sent by JDBC is compared as plain text, which is case-sensitive. The
+  application therefore lower-cases addresses before storing and before looking them up
+  (`EmailAddress.normalize`).
+- **Expired refresh tokens** are deleted for a user when that user signs in. There is no
+  scheduled clean-up, so tokens of users who never return stay until one is added.
