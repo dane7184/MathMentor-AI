@@ -9,7 +9,7 @@ marked, and a graph sampled. It needs nothing but Python 3.10+.
     python scripts/smoke_test.py https://example.com   # a deployment (API under /api/v1)
 
 Exit code 0 if every check passed. The test registers one account with a random
-smoke-test-*@example.com address and leaves it behind; there is no API to delete accounts.
+smoke-test-*@example.com address and deletes it at the end.
 """
 
 import json
@@ -150,6 +150,12 @@ def main() -> int:
         print("  skip  the tutor's reply (no language model is configured on this server)")
     else:
         check("the tutor replies", status == 201 and bool(reply["data"]["tutorMessage"]["content"]), f"HTTP {status}")
+
+    print("Clean up")
+    status, _ = call("POST", "/users/me/deletion", {"password": password}, token)
+    check("delete the test account", status == 204, f"HTTP {status}")
+    status, _ = call("POST", "/auth/login", {"email": email, "password": password})
+    check("the deleted account cannot sign in", status == 401, f"HTTP {status}")
 
     print()
     if failures:

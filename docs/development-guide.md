@@ -97,6 +97,10 @@ npm run dev
   delivers none: read them at http://localhost:8025. Running the backend outside Docker,
   set `MAIL_HOST=localhost`, `MAIL_PORT=1025`, `MAIL_START_TLS=false` and `MAIL_FROM` to
   use it; without `MAIL_HOST` e-mail is off.
+- **Anything stored outside the database for a user** must be removed in
+  `AccountDeletionService`. Rows need nothing: give every new table that belongs to a user
+  a foreign key to `users` with `ON DELETE CASCADE`, and add the table to
+  `AccountDeletionIntegrationTest.TABLES` if it has a `user_id`.
 - **Uploaded images** are kept in `backend/data/images` when the backend runs outside
   Docker (git-ignored), and in the `image-data` volume in Compose. Tests replace the
   vision model with `@MockitoBean VisionModel` and write to `build/test-images`.
@@ -132,7 +136,7 @@ npm run dev
 - **Browser tests** are Playwright tests in `frontend/e2e/*.spec.ts`. They drive the real
   application and start nothing themselves: run `docker compose up --build -d`, then
   `npm run test:e2e` in `frontend/` (once: `npx playwright install chromium`). Each run
-  registers four `e2e-test-*@example.com` accounts and leaves them behind, and uses a
+  registers five `e2e-test-*@example.com` accounts and leaves four behind, and uses a
   good half of the sign-in rate limit, so a second run within a minute can be refused
   with "Too many requests". `account-email.spec.ts` reads the links from the mail
   catcher and is skipped when there is none. Tests start
