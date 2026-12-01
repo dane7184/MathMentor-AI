@@ -28,7 +28,8 @@ mathmentor:
   math-engine:
     base-url: ${MATH_ENGINE_URL:http://localhost:8000}
     connect-timeout: 2s
-    read-timeout: 5s
+    # Longer than the engine's own limit per computation (10s), so its answer always arrives.
+    read-timeout: 15s
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
   security:

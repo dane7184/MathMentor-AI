@@ -58,13 +58,51 @@ The backend has accounts, authentication and the first resource API. See
 
 - **Accounts**: register, sign in, refresh, sign out, read and update the own profile.
 - **Problems**: create, list, read and delete saved problems, private to their owner.
-- **Schema** for solutions, tutor chat and practice, with entities and repositories but no
-  endpoints: nothing produces that data until Phases 4, 5 and 7.
+- **Schema** for solutions, tutor chat and practice. Solutions got their endpoints in
+  Phase 4; chat and practice have entities and repositories only until Phases 5 and 7.
 - **One error format**: every failure, including security failures and unknown paths, is
   returned in the `ApiResponse` envelope with a stable `error.code`.
 
 The frontend does not call any of this yet. Saved expressions still live in the browser;
 moving them to `/api/v1/problems` needs sign-in pages, which are not built.
+
+## What exists after Phase 4
+
+The math engine computes, and the backend stores what it computes.
+
+```
+POST /api/v1/problems/{id}/solutions  { "operation": "SOLVE" }
+   backend ── POST /v1/compute { operation, latex } ──> math engine
+                                                          parse LaTeX → SymPy
+                                                          compute
+                                                          check the result independently
+   backend <── result, steps, verified, how it was checked ──
+   stores a Solution with its steps, returns it
+```
+
+- **Operations**: solve (equations and inequalities, over the real numbers), simplify,
+  expand, factor, differentiate, integrate, and evaluate (arithmetic, a derivative,
+  an integral, a limit or a sum written out in the problem).
+- **Verification**: every result carries `verified` and a sentence saying how it was
+  checked. See the decision below.
+- **Steps**: linear and quadratic equations get worked steps, each checked. Every other
+  problem gets a single step: the result.
+- **Not connected to the frontend.** The solutions API needs a signed-in user and the
+  frontend has no sign-in yet.
+
+## Math engine layout
+
+```
+math-engine/app
+├── api/routes/     health, compute (HTTP only; no mathematics)
+├── schemas/        request and response models
+└── services/
+    ├── latex.py         LaTeX → SymPy, with the input checks
+    ├── operations.py    one handler per operation; `compute` is the entry point
+    ├── verification.py  the independent checks
+    ├── steps.py         worked steps for linear and quadratic equations
+    └── worker.py        process pool that enforces the time and memory limits
+```
 
 ## Frontend layout
 
@@ -104,11 +142,11 @@ com.mathmentor
 ├── auth/         register / login / refresh / logout, refresh tokens
 ├── user/         accounts and the profile endpoint
 ├── problem/      saved problems (CRUD)
-├── solution/     solutions and their steps   (entities only until Phase 4)
+├── solution/     solutions and their steps, created by the math engine
 ├── tutor/        chat sessions and messages  (entities only until Phase 5)
 ├── practice/     practice sets and attempts  (entities only until Phase 7)
 ├── system/       system status endpoint
-└── mathengine/   HTTP client for the Python service
+└── mathengine/   HTTP client for the Python service (health, compute)
 ```
 
 `storage/` is created in the phase that implements it.
@@ -176,6 +214,35 @@ LaTeX text box if it fails to load. Everything read-only is typeset by KaTeX thr
 
 **Saved expressions stay in the browser.** Until accounts exist (Phase 3) the workspace
 saves to `localStorage` (`lib/recent-expressions.ts`). Nothing is sent to the backend.
+
+**A result is "verified" only if a different method confirms it.** Recomputing with the
+same algorithm proves nothing, so each kind of result has its own check: roots are
+substituted into the original equation; solution sets that cannot be listed (intervals,
+no solution, all reals) are tested at values inside and outside them, including next to
+each boundary; a derivative is compared with numerical differentiation; an antiderivative
+is differentiated and compared with the integrand; a definite integral is compared with
+numerical quadrature; a limit with values near the point; a finite sum with its terms
+added one by one; a rewritten expression with the original at sample values. When no
+check applies (an infinite series, a result with free parameters) the result is still
+returned, marked `verified: false` with the reason. The checks have their own tests that
+feed them wrong answers.
+
+**The engine reads LaTeX with a parser, never `eval`.** SymPy's ANTLR grammar does the
+parsing. It is lenient in ways that would produce confident wrong answers (it drops a
+trailing `+`, and turns an unknown command into a variable), so `latex.py` rejects input
+that is unfinished or not fully understood instead of guessing. `e` is Euler's number,
+`\pi` the constant, decimals become exact fractions, and equations are solved over the
+real numbers.
+
+**Computations run in worker processes with limits.** A short input can keep SymPy busy
+indefinitely, and a thread cannot be stopped. Each computation runs in a long-lived worker
+process; one that exceeds the time limit (10 s by default) is killed and replaced, and the
+caller gets `COMPUTATION_TIMEOUT`. Workers also have a memory cap on Linux. The backend
+waits 15 s for the engine, so the engine's own answer always arrives first.
+
+**The backend never does mathematics.** `SolutionService` passes the problem to the engine
+and stores the answer unchanged. An engine rejection becomes HTTP 422 with the engine's
+error code and nothing is stored; an unreachable engine becomes 503.
 
 **Not included yet, on purpose:** Redis (optional in the brief; add when rate limiting or
 caching needs it), NumPy/SciPy (add with the first operation that needs them), GitHub

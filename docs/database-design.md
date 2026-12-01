@@ -9,6 +9,7 @@ PostgreSQL 17. The schema is managed by Flyway migrations in
 | --------------------- | --------------------------------------------------------------- |
 | `V1__baseline.sql`    | Enables the `citext` extension                                   |
 | `V2__core_schema.sql` | All tables below                                                 |
+| `V3__solution_engine_fields.sql` | Adds what the math engine returns: `solutions.input_latex`, `variable`, `verification_detail`; `solution_steps.description` |
 
 ## Conventions
 
@@ -65,6 +66,33 @@ so a conversation outlives the problem it started from.
 | `source`      | `text` | `TYPED` (default) or `IMAGE`                              |
 | `topic`       | `text` | Null until topic detection exists (Phase 5)               |
 
+**`solutions`** — the result of one math-engine operation on a problem. A problem can have
+several (solved, factored, differentiated, ...).
+
+| Column                | Type    | Notes                                                |
+| --------------------- | ------- | ---------------------------------------------------- |
+| `problem_id`          | `uuid`  | → `problems`, cascade                                 |
+| `operation`           | `text`  | `SOLVE`, `SIMPLIFY`, `EXPAND`, `FACTOR`, `DIFFERENTIATE`, `INTEGRATE`, `EVALUATE` |
+| `status`              | `text`  | `COMPLETED` today. `PENDING` and `FAILED` are reserved: solving is synchronous and a failed attempt is not stored. |
+| `input_latex`         | `text`  | The problem as the engine read it                     |
+| `variable`            | `text`  | Variable solved for or worked with; null if none      |
+| `final_answer_latex`  | `text`  | The answer                                            |
+| `verified`            | `boolean` | Whether the answer passed an independent check      |
+| `verification_detail` | `text`  | How it was checked, or why it could not be            |
+| `concepts`            | `jsonb` | Array of concept names; empty until Phase 5           |
+| `error_message`       | `text`  | Reserved with `FAILED`                                |
+
+**`solution_steps`** — the ordered steps of a solution.
+
+| Column             | Type      | Notes                                                |
+| ------------------ | --------- | ---------------------------------------------------- |
+| `solution_id`      | `uuid`    | → `solutions`, cascade                                |
+| `step_number`      | `integer` | From 1; unique per solution                           |
+| `description`      | `text`    | What the engine did ("Divide both sides by 2.")       |
+| `expression_latex` | `text`    | The expression or equation reached                    |
+| `verified`         | `boolean` | Whether this step was independently checked           |
+| `explanation`      | `text`    | The tutor's explanation; null until Phase 5           |
+
 ### Created, not written to yet
 
 These have entities and repositories, and a test that round-trips them, but no feature
@@ -73,8 +101,6 @@ migration when that feature is built.
 
 | Table                | Purpose                                                        | Phase |
 | -------------------- | -------------------------------------------------------------- | ----- |
-| `solutions`          | Result of one engine operation on a problem: `operation`, `status` (`PENDING`/`COMPLETED`/`FAILED`), `final_answer_latex`, `verified`, `concepts` (jsonb array), `error_message` | 4 |
-| `solution_steps`     | Ordered steps of a solution: `step_number` (unique per solution), `expression_latex`, `explanation`, `verified` | 4 |
 | `chat_sessions`      | A tutor conversation, optionally about one problem               | 5 |
 | `chat_messages`      | Messages of a session: `role` (`USER`/`ASSISTANT`), `content`    | 5 |
 | `practice_sets`      | Generated question set: `topic`, `difficulty` (`EASY`/`MEDIUM`/`HARD`) | 7 |

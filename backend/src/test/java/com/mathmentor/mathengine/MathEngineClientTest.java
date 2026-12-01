@@ -1,0 +1,151 @@
+package com.mathmentor.mathengine;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+
+import com.mathmentor.config.AppProperties;
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/** Checks the wire format against a local HTTP server that plays the engine. */
+class MathEngineClientTest {
+
+	private HttpServer server;
+
+	private final AtomicReference<String> requestBody = new AtomicReference<>();
+
+	private int status = 200;
+
+	private String responseBody = "{}";
+
+	@BeforeEach
+	void startServer() throws IOException {
+		this.server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+		this.server.createContext("/v1/compute", (exchange) -> {
+			this.requestBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+			byte[] body = this.responseBody.getBytes(StandardCharsets.UTF_8);
+			exchange.getResponseHeaders().add("Content-Type", "application/json");
+			exchange.sendResponseHeaders(this.status, body.length);
+			exchange.getResponseBody().write(body);
+			exchange.close();
+		});
+		this.server.start();
+	}
+
+	@AfterEach
+	void stopServer() {
+		this.server.stop(0);
+	}
+
+	private MathEngineClient client(String baseUrl) {
+		return new MathEngineClient(new AppProperties(
+				new AppProperties.MathEngine(baseUrl, Duration.ofSeconds(2), Duration.ofSeconds(5)),
+				new AppProperties.Cors(List.of("http://localhost:3000")), new AppProperties.Security(
+						"x".repeat(32), Duration.ofMinutes(15), Duration.ofDays(30))));
+	}
+
+	private MathEngineClient client() {
+		return client("http://127.0.0.1:" + this.server.getAddress().getPort());
+	}
+
+	@Test
+	void sendsTheOperationInTheEnginesSpellingAndReadsTheResult() {
+		this.responseBody = """
+				{
+				  "operation": "solve",
+				  "input_latex": "2 x + 5 = 15",
+				  "variable": "x",
+				  "result_latex": "x = 5",
+				  "verified": true,
+				  "verification": "Substituted back in.",
+				  "steps": [
+				    {"description": "Subtract 5.", "expression_latex": "2 x = 10", "verified": true},
+				    {"description": "Divide by 2.", "expression_latex": "x = 5", "verified": false}
+				  ],
+				  "a_field_added_later": 1
+				}""";
+
+		MathEngineComputation computation = client().compute(MathOperation.SOLVE, "2x+5=15", null);
+
+		assertThat(this.requestBody.get()).contains("\"operation\":\"solve\"")
+			.contains("\"latex\":\"2x+5=15\"")
+			.doesNotContain("variable");
+		assertThat(computation.inputLatex()).isEqualTo("2 x + 5 = 15");
+		assertThat(computation.variable()).isEqualTo("x");
+		assertThat(computation.resultLatex()).isEqualTo("x = 5");
+		assertThat(computation.verified()).isTrue();
+		assertThat(computation.verification()).isEqualTo("Substituted back in.");
+		assertThat(computation.steps()).containsExactly(
+				new MathEngineComputation.Step("Subtract 5.", "2 x = 10", true),
+				new MathEngineComputation.Step("Divide by 2.", "x = 5", false));
+	}
+
+	@Test
+	void sendsTheVariableWhenOneIsGiven() {
+		this.responseBody = """
+				{"operation": "solve", "input_latex": "a + b = 3", "variable": "b", "result_latex": "b = 3 - a",
+				 "verified": true, "verification": "ok", "steps": []}""";
+
+		client().compute(MathOperation.SOLVE, "a+b=3", "b");
+
+		assertThat(this.requestBody.get()).contains("\"variable\":\"b\"");
+	}
+
+	@Test
+	void turnsARejectionIntoAnExceptionCarryingTheEnginesCodeAndMessage() {
+		this.status = 422;
+		this.responseBody = """
+				{"error": {"code": "NOT_AN_EQUATION", "message": "There is nothing to solve."}}""";
+
+		assertThatThrownBy(() -> client().compute(MathOperation.SOLVE, "x+1", null))
+			.isInstanceOfSatisfying(MathEngineRejectedException.class, (ex) -> {
+				assertThat(ex.getCode()).isEqualTo("NOT_AN_EQUATION");
+				assertThat(ex.getMessage()).isEqualTo("There is nothing to solve.");
+			});
+	}
+
+	@Test
+	void treatsAValidationErrorFromTheEngineAsARejection() {
+		this.status = 422;
+		this.responseBody = """
+				{"detail": [{"loc": ["body", "latex"], "msg": "String should have at most 20000 characters"}]}""";
+
+		assertThatThrownBy(() -> client().compute(MathOperation.SOLVE, "x", null))
+			.isInstanceOfSatisfying(MathEngineRejectedException.class,
+					(ex) -> assertThat(ex.getCode()).isEqualTo("CANNOT_COMPUTE"));
+	}
+
+	@Test
+	void reportsABusyOrFailedEngineAsUnavailable() {
+		this.status = 503;
+		this.responseBody = """
+				{"error": {"code": "ENGINE_BUSY", "message": "The engine is busy."}}""";
+
+		assertThatThrownBy(() -> client().compute(MathOperation.SOLVE, "x=1", null))
+			.isInstanceOf(MathEngineUnavailableException.class);
+	}
+
+	@Test
+	void reportsAnUnreachableEngineAsUnavailable() {
+		assertThatThrownBy(() -> client("http://127.0.0.1:1").compute(MathOperation.SOLVE, "x=1", null))
+			.isInstanceOf(MathEngineUnavailableException.class);
+	}
+
+	@Test
+	void reportsAnEmptySuccessBodyAsUnavailable() {
+		this.responseBody = "{}";
+
+		assertThatThrownBy(() -> client().compute(MathOperation.SOLVE, "x=1", null))
+			.isInstanceOf(MathEngineUnavailableException.class);
+	}
+
+}

@@ -8,7 +8,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
-/** One step of a solution: the expression reached and why. Created through {@link Solution#addStep}. */
+/** One step of a solution: what was done and the expression reached. Created through {@link Solution#addStep}. */
 @Entity
 @Table(name = "solution_steps")
 public class SolutionStep extends CreatedEntity {
@@ -20,9 +20,14 @@ public class SolutionStep extends CreatedEntity {
 	@Column(name = "step_number", nullable = false, updatable = false)
 	private int stepNumber;
 
+	/** What the engine did in this step, as a short sentence. */
+	@Column(nullable = false, updatable = false)
+	private String description;
+
 	@Column(name = "expression_latex", nullable = false)
 	private String expressionLatex;
 
+	/** The tutor's longer explanation of the step. Written in Phase 5; null until then. */
 	private String explanation;
 
 	/** True once the math engine has confirmed this step follows from the previous one. */
@@ -32,12 +37,16 @@ public class SolutionStep extends CreatedEntity {
 	protected SolutionStep() {
 	}
 
-	SolutionStep(Solution solution, int stepNumber, String expressionLatex, String explanation, boolean verified) {
+	SolutionStep(Solution solution, int stepNumber, String description, String expressionLatex, boolean verified) {
 		this.solution = solution;
 		this.stepNumber = stepNumber;
+		this.description = description;
 		this.expressionLatex = expressionLatex;
-		this.explanation = explanation;
 		this.verified = verified;
+	}
+
+	public String getDescription() {
+		return this.description;
 	}
 
 	public int getStepNumber() {

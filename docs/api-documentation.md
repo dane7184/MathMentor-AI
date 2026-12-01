@@ -28,6 +28,8 @@ of field name to message. Use `error.code` in code; `message` is for people.
 | 401  | `INVALID_REFRESH_TOKEN` | Refresh token unknown, expired, revoked or already used |
 | 403  | `FORBIDDEN`             | Signed in, but not allowed                              |
 | 404  | `NOT_FOUND`             | No such path, or no such resource for this user         |
+| 422  | *(math engine codes)*   | The problem cannot be worked out; see [solutions](#post-apiv1problemsproblemidsolutions) |
+| 503  | `MATH_ENGINE_UNAVAILABLE` | The math engine is unreachable, busy or failed. Retry later |
 | 405  | `METHOD_NOT_ALLOWED`    | The path exists but not with this method                |
 | 409  | `EMAIL_TAKEN`           | Registering an address that already has an account      |
 | 500  | `INTERNAL_ERROR`        | Unexpected failure; details are in the server log only  |
@@ -127,6 +129,84 @@ the range are clamped).
 Read or delete one problem. Delete returns `204`. A problem that belongs to someone else
 is reported as `404`.
 
+### `POST /api/v1/problems/{problemId}/solutions`
+
+Runs a math-engine operation on the problem and stores the result.
+
+```json
+{ "operation": "SOLVE", "variable": "x" }
+```
+
+`operation` is one of:
+
+| Operation       | Input                          | Result                                          |
+| --------------- | ------------------------------ | ----------------------------------------------- |
+| `SOLVE`         | An equation or inequality      | The real solutions                              |
+| `SIMPLIFY`      | An expression                  | A simpler equal expression                      |
+| `EXPAND`        | An expression                  | Brackets multiplied out                         |
+| `FACTOR`        | An expression                  | A product of factors                            |
+| `DIFFERENTIATE` | An expression                  | Its derivative                                  |
+| `INTEGRATE`     | An expression                  | An antiderivative, ending in `+ C`              |
+| `EVALUATE`      | Arithmetic, or one derivative, integral, limit or sum written in the problem | Its value |
+
+`variable` is optional. Without it the engine uses the only variable in the problem, or
+`x` if there are several and `x` is one of them.
+
+`201`:
+
+```json
+{
+  "id": "…",
+  "problemId": "…",
+  "operation": "SOLVE",
+  "status": "COMPLETED",
+  "inputLatex": "2 x + 5 = 15",
+  "variable": "x",
+  "resultLatex": "x = 5",
+  "verified": true,
+  "verification": "The solution satisfies the original equation when substituted back in.",
+  "steps": [
+    { "number": 1, "description": "On both sides, subtract 5 to bring the numbers to the right.", "expressionLatex": "2 x = 10", "explanation": null, "verified": true },
+    { "number": 2, "description": "Divide both sides by 2.", "expressionLatex": "x = 5", "explanation": null, "verified": true }
+  ],
+  "concepts": [],
+  "createdAt": "…"
+}
+```
+
+- `verified` says whether the answer was confirmed by an independent check, and
+  `verification` says how, or why it could not be. **Show an unverified result as
+  unverified.**
+- `steps` always ends with the answer. Linear and quadratic equations have the working
+  before it; other problems have only that one step.
+- `explanation` and `concepts` are filled in by the tutor (Phase 5).
+
+When the engine cannot work the problem out the response is `422`, nothing is stored, and
+`error.code` is one of:
+
+| `error.code`          | Meaning                                                            |
+| --------------------- | ------------------------------------------------------------------ |
+| `INCOMPLETE_INPUT`    | Unfinished: an empty box, an unclosed bracket, a dangling operator  |
+| `INVALID_LATEX`       | Cannot be read as mathematics                                       |
+| `UNSUPPORTED_INPUT`   | Understood but not supported (systems, complex numbers, `f(x)`, …)  |
+| `NOT_AN_EQUATION`     | `SOLVE` was given an expression                                     |
+| `NOT_AN_EXPRESSION`   | Another operation was given an equation or inequality               |
+| `NO_VARIABLE`         | The problem has no variable but the operation needs one             |
+| `AMBIGUOUS_VARIABLE`  | Several variables and none is `x`; send `variable`                  |
+| `UNKNOWN_VARIABLE`    | `variable` does not appear in the problem                           |
+| `CANNOT_COMPUTE`      | No closed-form answer, undefined result, or numbers too large       |
+| `COMPUTATION_TIMEOUT` | Stopped after the time limit (10 s by default)                      |
+
+`error.message` is written for the student and can be shown as is.
+
+### `GET /api/v1/problems/{problemId}/solutions`
+
+All solutions of the problem, newest first, each in the format above (not paged).
+
+### `GET /api/v1/problems/{problemId}/solutions/{solutionId}`
+
+One solution. `404` if it does not belong to that problem, or the problem to the caller.
+
 ### `GET /api/v1/system/status` (public)
 
 Probes each dependency and reports the result. Always HTTP 200; read `data.status`.
@@ -184,3 +264,28 @@ Runs a SymPy self-check. `200` when it passes:
 ```
 
 `503` with `"status": "error"` and a `detail` message when it fails.
+
+### `POST /v1/compute`
+
+```json
+{ "operation": "solve", "latex": "2x+5=15", "variable": null }
+```
+
+`operation` is the lower-case form of the backend's operations. `200`:
+
+```json
+{
+  "operation": "solve",
+  "input_latex": "2 x + 5 = 15",
+  "variable": "x",
+  "result_latex": "x = 5",
+  "verified": true,
+  "verification": "The solution satisfies the original equation when substituted back in.",
+  "steps": [ { "description": "…", "expression_latex": "2 x = 10", "verified": true } ]
+}
+```
+
+`422` with `{ "error": { "code": "…", "message": "…" } }` when the problem cannot be worked
+out (the codes are the ones listed for the backend's solutions endpoint). `503` with the
+same shape and code `ENGINE_BUSY` or `ENGINE_FAILURE` when every worker is occupied or a
+worker crashed.

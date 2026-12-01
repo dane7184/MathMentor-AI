@@ -17,8 +17,8 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /**
- * The worked solution of a problem. It owns its steps: they are saved and deleted with
- * it. Solutions are produced by the math engine from Phase 4; nothing writes them yet.
+ * The result of one math-engine operation on a problem. It owns its steps: they are saved
+ * and deleted with it.
  */
 @Entity
 @Table(name = "solutions")
@@ -35,12 +35,23 @@ public class Solution extends AuditedEntity {
 	@Column(nullable = false)
 	private SolutionStatus status = SolutionStatus.PENDING;
 
+	/** The problem as the engine read it. */
+	@Column(name = "input_latex")
+	private String inputLatex;
+
+	/** The variable solved for or worked with; null when the operation has none. */
+	private String variable;
+
 	@Column(name = "final_answer_latex")
 	private String finalAnswerLatex;
 
-	/** True once the math engine has checked the final answer. */
+	/** True if the engine confirmed the answer with an independent check. */
 	@Column(nullable = false)
 	private boolean verified;
+
+	/** How the answer was checked, or why it could not be. */
+	@Column(name = "verification_detail")
+	private String verificationDetail;
 
 	/** Names of the concepts the solution uses, stored as a JSON array. */
 	@JdbcTypeCode(SqlTypes.JSON)
@@ -63,18 +74,38 @@ public class Solution extends AuditedEntity {
 	}
 
 	/** Appends a step, numbering it after the existing ones. */
-	public SolutionStep addStep(String expressionLatex, String explanation, boolean verified) {
-		SolutionStep step = new SolutionStep(this, this.steps.size() + 1, expressionLatex, explanation, verified);
+	public SolutionStep addStep(String description, String expressionLatex, boolean verified) {
+		SolutionStep step = new SolutionStep(this, this.steps.size() + 1, description, expressionLatex, verified);
 		this.steps.add(step);
 		return step;
 	}
 
-	public void complete(String finalAnswerLatex, boolean verified, List<String> concepts) {
+	public void complete(String inputLatex, String variable, String finalAnswerLatex, boolean verified,
+			String verificationDetail) {
 		this.status = SolutionStatus.COMPLETED;
+		this.inputLatex = inputLatex;
+		this.variable = variable;
 		this.finalAnswerLatex = finalAnswerLatex;
 		this.verified = verified;
-		this.concepts = new ArrayList<>(concepts);
+		this.verificationDetail = verificationDetail;
 		this.errorMessage = null;
+	}
+
+	/** Records the concepts the solution uses. Filled in by topic detection (Phase 5). */
+	public void setConcepts(List<String> concepts) {
+		this.concepts = new ArrayList<>(concepts);
+	}
+
+	public String getInputLatex() {
+		return this.inputLatex;
+	}
+
+	public String getVariable() {
+		return this.variable;
+	}
+
+	public String getVerificationDetail() {
+		return this.verificationDetail;
 	}
 
 	public void fail(String errorMessage) {

@@ -96,3 +96,12 @@ npm run dev
   backend on the server. Do not expose the backend URL to browser code.
 - **Math engine**: routers in `app/api/routes`, calculation code in `app/services`,
   request/response models in `app/schemas`. Never `eval()` user input.
+- **Adding an engine operation**: write a handler in `services/operations.py`, register it
+  in `_HANDLERS` and `OPERATIONS`, add it to the `Operation` type in `schemas/compute.py`
+  and to the backend's `MathOperation` enum. Every handler must return a `Verification`
+  from a check that does not repeat the computation; add that check to
+  `services/verification.py` with a test that gives it a wrong answer. If no independent
+  check exists, return the result unverified rather than marking it verified.
+- **Engine errors meant for the user** are raised as `MathInputError(code, message)`.
+  Computation code can be called directly in tests (`compute(...)`); only the HTTP route
+  goes through the worker pool.

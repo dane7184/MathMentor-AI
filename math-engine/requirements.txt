@@ -2,3 +2,6 @@ fastapi==0.162.5
 uvicorn[standard]==0.54.0
 pydantic-settings==2.15.0
 sympy==1.14.0
+# Runtime for SymPy's LaTeX parser. SymPy 1.14 was generated with ANTLR 4.11 and needs
+# exactly that runtime line.
+antlr4-python3-runtime==4.11.1

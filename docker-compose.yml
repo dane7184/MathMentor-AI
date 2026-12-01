@@ -24,6 +24,9 @@ services:
     restart: unless-stopped
     environment:
       MATH_ENGINE_LOG_LEVEL: ${MATH_ENGINE_LOG_LEVEL:-INFO}
+      MATH_ENGINE_COMPUTE_TIMEOUT_SECONDS: ${MATH_ENGINE_COMPUTE_TIMEOUT_SECONDS:-10}
+      MATH_ENGINE_COMPUTE_WORKERS: ${MATH_ENGINE_COMPUTE_WORKERS:-2}
+      MATH_ENGINE_COMPUTE_MEMORY_LIMIT_MB: ${MATH_ENGINE_COMPUTE_MEMORY_LIMIT_MB:-1024}
     ports:
       # Only the backend talks to the engine; the loopback port is for debugging.
       - "127.0.0.1:${MATH_ENGINE_HOST_PORT:-8000}:8000"

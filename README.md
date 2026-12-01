@@ -3,11 +3,12 @@
 An AI mathematics tutor that teaches students how to solve problems step by step, with
 results computed and verified by a symbolic math engine rather than invented by an LLM.
 
-> **Status: Phase 3 (backend foundation).** The frontend has its design system, landing
-> page, dashboard and math workspace. The backend has accounts with JWT authentication,
-> the database schema, and a REST API for accounts and saved problems. The frontend does
-> not use accounts yet, and nothing is solved yet (no solving, tutor, image recognition
-> or practice). See [Roadmap](#roadmap).
+> **Status: Phase 4 (mathematics engine).** The math engine solves, simplifies, expands,
+> factors, differentiates, integrates and evaluates problems written in LaTeX, and checks
+> each result independently. The backend exposes this as an authenticated API and stores
+> the solutions. The frontend is not connected to it yet: it has no sign-in pages, so the
+> workspace still only writes and previews problems. No tutor, image recognition or
+> practice yet. See [Roadmap](#roadmap).
 
 ## Architecture
 
@@ -72,6 +73,9 @@ All configuration comes from `.env` (see [.env.example](.env.example)).
 | `FRONTEND_HOST_PORT`    | no       | `3000`                  | host port for the frontend  |
 | `CORS_ALLOWED_ORIGINS`  | no       | `http://localhost:3000` | backend                     |
 | `MATH_ENGINE_LOG_LEVEL` | no       | `INFO`                  | math engine                 |
+| `MATH_ENGINE_COMPUTE_TIMEOUT_SECONDS` | no | `10`            | math engine (time limit per computation) |
+| `MATH_ENGINE_COMPUTE_WORKERS` | no   | `2`                     | math engine (computations in parallel) |
+| `MATH_ENGINE_COMPUTE_MEMORY_LIMIT_MB` | no | `1024`          | math engine (memory cap per computation) |
 
 Variables for the LLM provider and file storage are listed in `.env.example` as reserved;
 nothing reads them yet.
@@ -100,7 +104,7 @@ Running each service without Docker is covered in
 1. **Project initialization** – done
 2. **Frontend foundation** (design system, landing page, dashboard, math workspace) – done
 3. **Backend foundation** (authentication, entities, REST API, migrations) – done
-4. Mathematics engine (SymPy operations, verification)
+4. **Mathematics engine** (SymPy operations, verification) – done
 5. AI tutor (provider abstraction, structured solutions, tutor chat)
 6. Image recognition
 7. Learning features (history, practice, formula assistant, graphs)

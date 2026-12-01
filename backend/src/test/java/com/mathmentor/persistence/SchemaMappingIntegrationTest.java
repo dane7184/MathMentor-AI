@@ -87,9 +87,10 @@ class SchemaMappingIntegrationTest {
 	void solutionRoundTripsWithItsStepsAndConcepts() {
 		Problem problem = this.problems.save(new Problem(newUser().getId(), null, "2x+5=15"));
 		Solution solution = new Solution(problem.getId(), "SOLVE");
-		solution.addStep("2x=10", "Subtract 5 from both sides.", true);
-		solution.addStep("x=5", "Divide both sides by 2.", true);
-		solution.complete("x=5", true, List.of("linear equations", "inverse operations"));
+		solution.addStep("Subtract 5 from both sides.", "2x=10", true);
+		solution.addStep("Divide both sides by 2.", "x=5", true);
+		solution.complete("2 x + 5 = 15", "x", "x=5", true, "Substituted back in.");
+		solution.setConcepts(List.of("linear equations", "inverse operations"));
 		UUID id = this.solutions.save(solution).getId();
 
 		this.transaction.executeWithoutResult((status) -> {
@@ -98,9 +99,11 @@ class SchemaMappingIntegrationTest {
 			assertThat(loaded.getFinalAnswerLatex()).isEqualTo("x=5");
 			assertThat(loaded.isVerified()).isTrue();
 			assertThat(loaded.getConcepts()).containsExactly("linear equations", "inverse operations");
-			assertThat(loaded.getSteps()).extracting("stepNumber", "expressionLatex")
-				.containsExactly(tuple(1, "2x=10"),
-						tuple(2, "x=5"));
+			assertThat(loaded.getVariable()).isEqualTo("x");
+			assertThat(loaded.getVerificationDetail()).isEqualTo("Substituted back in.");
+			assertThat(loaded.getSteps()).extracting("stepNumber", "description", "expressionLatex")
+				.containsExactly(tuple(1, "Subtract 5 from both sides.", "2x=10"),
+						tuple(2, "Divide both sides by 2.", "x=5"));
 		});
 		assertThat(this.solutions.findByProblemIdOrderByCreatedAtDesc(problem.getId())).hasSize(1);
 	}
@@ -151,7 +154,7 @@ class SchemaMappingIntegrationTest {
 		User user = newUser();
 		Problem problem = this.problems.save(new Problem(user.getId(), null, "x=1"));
 		Solution solution = new Solution(problem.getId(), "SOLVE");
-		solution.addStep("x=1", null, false);
+		solution.addStep("State the solution.", "x=1", false);
 		this.solutions.save(solution);
 		ChatSession session = this.chatSessions.save(new ChatSession(user.getId(), null, null));
 		this.chatMessages.save(new ChatMessage(session.getId(), ChatRole.USER, "Hello"));
