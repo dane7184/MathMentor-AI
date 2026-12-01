@@ -47,18 +47,40 @@ public class MathEngineClient {
 	 * @throws MathEngineUnavailableException if the engine is unreachable, busy or failed
 	 */
 	public MathEngineComputation compute(MathOperation operation, String latex, String variable) {
+		MathEngineComputation computation = post("/v1/compute",
+				new ComputeRequest(operation.wireName(), latex, variable), MathEngineComputation.class);
+		if (computation.resultLatex() == null) {
+			throw new MathEngineUnavailableException("Math engine returned an empty result", null);
+		}
+		return computation;
+	}
+
+	/**
+	 * Asks the engine what a problem is and what can be done with it, without solving it.
+	 * @throws MathEngineRejectedException if the engine cannot read the problem
+	 * @throws MathEngineUnavailableException if the engine is unreachable, busy or failed
+	 */
+	public MathEngineInspection inspect(String latex) {
+		MathEngineInspection inspection = post("/v1/inspect", new InspectRequest(latex), MathEngineInspection.class);
+		if (inspection.kind() == null) {
+			throw new MathEngineUnavailableException("Math engine returned an empty inspection", null);
+		}
+		return inspection;
+	}
+
+	private <T> T post(String path, Object body, Class<T> responseType) {
 		try {
 			return this.restClient.post()
-				.uri("/v1/compute")
+				.uri(path)
 				.contentType(MediaType.APPLICATION_JSON)
-				.body(new ComputeRequest(operation.wireName(), latex, variable))
+				.body(body)
 				.exchange((request, response) -> {
 					if (response.getStatusCode().is2xxSuccessful()) {
-						MathEngineComputation computation = response.bodyTo(MathEngineComputation.class);
-						if (computation == null || computation.resultLatex() == null) {
-							throw new MathEngineUnavailableException("Math engine returned an empty result", null);
+						T result = response.bodyTo(responseType);
+						if (result == null) {
+							throw new MathEngineUnavailableException("Math engine returned an empty response", null);
 						}
-						return computation;
+						return result;
 					}
 					if (response.getStatusCode().value() == HttpStatus.UNPROCESSABLE_CONTENT.value()) {
 						throw rejection(response.bodyTo(ErrorBody.class));
@@ -83,6 +105,9 @@ public class MathEngineClient {
 
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	private record ComputeRequest(String operation, String latex, String variable) {
+	}
+
+	private record InspectRequest(String latex) {
 	}
 
 	@JsonIgnoreProperties(ignoreUnknown = true)

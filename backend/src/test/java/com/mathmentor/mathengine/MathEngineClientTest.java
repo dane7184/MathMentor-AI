@@ -23,6 +23,8 @@ class MathEngineClientTest {
 
 	private final AtomicReference<String> requestBody = new AtomicReference<>();
 
+	private final AtomicReference<String> requestPath = new AtomicReference<>();
+
 	private int status = 200;
 
 	private String responseBody = "{}";
@@ -30,7 +32,8 @@ class MathEngineClientTest {
 	@BeforeEach
 	void startServer() throws IOException {
 		this.server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-		this.server.createContext("/v1/compute", (exchange) -> {
+		this.server.createContext("/v1", (exchange) -> {
+			this.requestPath.set(exchange.getRequestURI().getPath());
 			this.requestBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
 			byte[] body = this.responseBody.getBytes(StandardCharsets.UTF_8);
 			exchange.getResponseHeaders().add("Content-Type", "application/json");
@@ -51,8 +54,10 @@ class MathEngineClientTest {
 				new AppProperties.MathEngine(baseUrl, Duration.ofSeconds(2), Duration.ofSeconds(5)),
 				new AppProperties.Cors(List.of("http://localhost:3000")),
 				new AppProperties.Security("x".repeat(32), Duration.ofMinutes(15), Duration.ofDays(30)),
-				new AppProperties.Ai(AppProperties.Ai.Provider.NONE, null, "claude-opus-5-5", "medium", 8000,
-						Duration.ofSeconds(30), 0, true, null)));
+				new AppProperties.Ai(AppProperties.Ai.Provider.NONE, null, "claude-opus-5-5", null, "medium", 8000,
+						Duration.ofSeconds(30), 0, true, null),
+				new AppProperties.Storage(AppProperties.Storage.Type.FILESYSTEM, "build/test-images",
+						new AppProperties.Storage.S3(null, null, null, null, null))));
 	}
 
 	private MathEngineClient client() {
@@ -148,6 +153,35 @@ class MathEngineClientTest {
 
 		assertThatThrownBy(() -> client().compute(MathOperation.SOLVE, "x=1", null))
 			.isInstanceOf(MathEngineUnavailableException.class);
+	}
+
+	@Test
+	void inspectReadsWhatAProblemIsAndWhatCanBeDoneWithIt() {
+		this.responseBody = """
+				{"input_latex": "2 x + 5 = 15", "kind": "equation", "variables": ["x"], "operations": ["solve"]}""";
+
+		MathEngineInspection inspection = client().inspect("2x+5=15");
+
+		assertThat(this.requestPath.get()).isEqualTo("/v1/inspect");
+		assertThat(this.requestBody.get()).isEqualTo("{\"latex\":\"2x+5=15\"}");
+		assertThat(inspection)
+			.isEqualTo(new MathEngineInspection("2 x + 5 = 15", "equation", List.of("x"), List.of("solve")));
+	}
+
+	@Test
+	void inspectReportsUnreadableInputAndOutagesLikeCompute() {
+		this.status = 422;
+		this.responseBody = """
+				{"error": {"code": "INCOMPLETE_INPUT", "message": "The problem looks unfinished."}}""";
+		assertThatThrownBy(() -> client().inspect("x+")).isInstanceOfSatisfying(MathEngineRejectedException.class,
+				(ex) -> assertThat(ex.getCode()).isEqualTo("INCOMPLETE_INPUT"));
+
+		this.status = 503;
+		assertThatThrownBy(() -> client().inspect("x")).isInstanceOf(MathEngineUnavailableException.class);
+
+		this.status = 200;
+		this.responseBody = "{}";
+		assertThatThrownBy(() -> client().inspect("x")).isInstanceOf(MathEngineUnavailableException.class);
 	}
 
 }

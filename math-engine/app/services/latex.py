@@ -191,3 +191,27 @@ def _split_equation(source: str) -> tuple[str, str] | None:
     if len(positions) != 1:
         return None
     return source[: positions[0]], source[positions[0] + 1 :]
+
+
+def presentable(parsed: sympy.Basic) -> sympy.Basic:
+    """The problem as typed, tidied only enough to print well.
+
+    The parser nests a sum of three terms as (a + b) + c, which would print with brackets
+    nobody wrote. This flattens such sums and changes nothing else: no arithmetic and no
+    simplification. (When printed, SymPy may still order the terms of a sum its own way.)
+    """
+    if isinstance(parsed, sympy.core.relational.Relational):
+        return type(parsed)(presentable(parsed.lhs), presentable(parsed.rhs), evaluate=False)
+    if not parsed.args:
+        return parsed
+    arguments = [presentable(argument) for argument in parsed.args]
+    if isinstance(parsed, sympy.Add):
+        terms: list[sympy.Basic] = []
+        for argument in arguments:
+            terms.extend(argument.args if isinstance(argument, sympy.Add) else [argument])
+        return sympy.Add(*terms, evaluate=False)
+    if isinstance(parsed, (sympy.Mul, sympy.Pow)):
+        return parsed.func(*arguments, evaluate=False)
+    if all(new is old for new, old in zip(arguments, parsed.args)):
+        return parsed
+    return parsed.func(*arguments)

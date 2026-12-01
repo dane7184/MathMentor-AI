@@ -6,12 +6,8 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import com.anthropic.client.AnthropicClient;
-import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.core.JsonValue;
 import com.anthropic.errors.AnthropicException;
-import com.anthropic.errors.AnthropicServiceException;
-import com.anthropic.errors.RateLimitException;
-import com.anthropic.errors.UnauthorizedException;
 import com.anthropic.models.beta.messages.BetaContentBlockParam;
 import com.anthropic.models.beta.messages.BetaMessage;
 import com.anthropic.models.beta.messages.BetaMessageParam;
@@ -24,7 +20,6 @@ import com.anthropic.models.beta.messages.MessageCreateParams;
 import com.anthropic.models.beta.messages.StructuredMessage;
 import com.anthropic.models.beta.messages.StructuredMessageCreateParams;
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.mathmentor.ai.AiDeclinedException;
 import com.mathmentor.ai.AiUnavailableException;
 import com.mathmentor.ai.ChatTurn;
 import com.mathmentor.ai.ModelTool;
@@ -46,8 +41,6 @@ public class AnthropicTutorModel implements TutorModel {
 
 	private static final Logger log = LoggerFactory.getLogger(AnthropicTutorModel.class);
 
-	private static final String FALLBACK_BETA = "server-side-fallback-2026-07-01";
-
 	/** Upper bound on model turns for one reply, so a model that keeps calling tools stops. */
 	private static final int MAX_TURNS = 8;
 
@@ -57,14 +50,7 @@ public class AnthropicTutorModel implements TutorModel {
 
 	public AnthropicTutorModel(AppProperties.Ai settings) {
 		this.settings = settings;
-		AnthropicOkHttpClient.Builder builder = AnthropicOkHttpClient.builder()
-			.apiKey(settings.apiKey())
-			.timeout(settings.requestTimeout())
-			.maxRetries(settings.maxRetries());
-		if (settings.baseUrl() != null && !settings.baseUrl().isBlank()) {
-			builder.baseUrl(settings.baseUrl());
-		}
-		this.client = builder.build();
+		this.client = AnthropicSupport.client(settings);
 	}
 
 	@Override
@@ -74,8 +60,8 @@ public class AnthropicTutorModel implements TutorModel {
 			.outputConfig(type)
 			.build();
 
-		StructuredMessage<T> message = call(() -> this.client.beta().messages().create(params));
-		checkStopReason(message.stopReason().orElse(null));
+		StructuredMessage<T> message = AnthropicSupport.call(() -> this.client.beta().messages().create(params));
+		AnthropicSupport.checkStopReason(message.stopReason().orElse(null));
 		try {
 			return message.content()
 				.stream()
@@ -107,9 +93,9 @@ public class AnthropicTutorModel implements TutorModel {
 			tools.forEach((tool) -> builder.addTool(toSdkTool(tool)));
 			MessageCreateParams params = builder.build();
 
-			BetaMessage message = call(() -> this.client.beta().messages().create(params));
+			BetaMessage message = AnthropicSupport.call(() -> this.client.beta().messages().create(params));
 			BetaStopReason stopReason = message.stopReason().orElse(null);
-			checkStopReason(stopReason);
+			AnthropicSupport.checkStopReason(stopReason);
 
 			if (!BetaStopReason.TOOL_USE.equals(stopReason)) {
 				String text = message.content()
@@ -143,7 +129,7 @@ public class AnthropicTutorModel implements TutorModel {
 			.maxTokens(this.settings.maxOutputTokens())
 			.system(instructions);
 		if (this.settings.refusalFallback()) {
-			builder.addBeta(FALLBACK_BETA).fallbacksDefault();
+			builder.addBeta(AnthropicSupport.FALLBACK_BETA).fallbacksDefault();
 		}
 		return builder;
 	}
@@ -180,37 +166,6 @@ public class AnthropicTutorModel implements TutorModel {
 			.content(outcome.content())
 			.isError(outcome.error())
 			.build();
-	}
-
-	private static void checkStopReason(BetaStopReason stopReason) {
-		if (BetaStopReason.REFUSAL.equals(stopReason)) {
-			throw new AiDeclinedException("The model declined this request");
-		}
-		if (BetaStopReason.MAX_TOKENS.equals(stopReason)
-				|| BetaStopReason.MODEL_CONTEXT_WINDOW_EXCEEDED.equals(stopReason)) {
-			throw new AiUnavailableException("The model's answer was cut off (" + stopReason + ")", null);
-		}
-	}
-
-	private static <R> R call(java.util.function.Supplier<R> request) {
-		try {
-			return request.get();
-		}
-		catch (UnauthorizedException ex) {
-			log.error("The Anthropic API rejected the API key. Check LLM_API_KEY.");
-			throw new AiUnavailableException("The model provider rejected the credentials", ex);
-		}
-		catch (RateLimitException ex) {
-			throw new AiUnavailableException("The model provider is rate limiting requests", ex);
-		}
-		catch (AnthropicServiceException ex) {
-			log.warn("Anthropic API error {}: {}", ex.statusCode(), ex.getMessage());
-			throw new AiUnavailableException("The model provider returned HTTP " + ex.statusCode(), ex);
-		}
-		catch (AnthropicException ex) {
-			// Network failures, timeouts, and replies the SDK could not parse.
-			throw new AiUnavailableException("The model provider could not be reached", ex);
-		}
 	}
 
 }

@@ -21,7 +21,7 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties(prefix = "mathmentor")
 public record AppProperties(@NotNull @Valid MathEngine mathEngine, @NotNull @Valid Cors cors,
-		@NotNull @Valid Security security, @NotNull @Valid Ai ai) {
+		@NotNull @Valid Security security, @NotNull @Valid Ai ai, @NotNull @Valid Storage storage) {
 
 	public record MathEngine(@NotBlank String baseUrl, @NotNull Duration connectTimeout,
 			@NotNull Duration readTimeout) {
@@ -50,7 +50,8 @@ public record AppProperties(@NotNull @Valid MathEngine mathEngine, @NotNull @Val
 	 * @param refusalFallback whether a request declined by the provider's safety filter may
 	 * be retried on the provider's recommended fallback model
 	 */
-	public record Ai(@NotNull Provider provider, String apiKey, @NotBlank String model, @NotBlank String effort,
+	public record Ai(@NotNull Provider provider, String apiKey, @NotBlank String model, String visionModel,
+			@NotBlank String effort,
 			@Min(256) long maxOutputTokens, @NotNull Duration requestTimeout, @Min(0) int maxRetries,
 			boolean refusalFallback, String baseUrl) {
 
@@ -60,9 +61,50 @@ public record AppProperties(@NotNull @Valid MathEngine mathEngine, @NotNull @Val
 
 		}
 
+		/** The model that reads images: the vision model if one is set, otherwise the main model. */
+		public String effectiveVisionModel() {
+			return (this.visionModel != null && !this.visionModel.isBlank()) ? this.visionModel : this.model;
+		}
+
 		@AssertTrue(message = "LLM_API_KEY must be set when LLM_PROVIDER is not 'none'")
 		public boolean isApiKeyPresentWhenNeeded() {
 			return this.provider == Provider.NONE || (this.apiKey != null && !this.apiKey.isBlank());
+		}
+
+	}
+
+	/**
+	 * Where uploaded images are kept.
+	 *
+	 * @param directory used when the type is {@code FILESYSTEM}
+	 * @param s3 used when the type is {@code S3}
+	 */
+	public record Storage(@NotNull Type type, String directory, @NotNull @Valid S3 s3) {
+
+		public enum Type {
+
+			FILESYSTEM, S3
+
+		}
+
+		/** @param endpoint address of an S3-compatible service; blank for AWS itself */
+		public record S3(String endpoint, String region, String bucket, String accessKey, String secretKey) {
+		}
+
+		@AssertTrue(message = "STORAGE_DIRECTORY must be set when STORAGE_TYPE is 'filesystem'")
+		public boolean isDirectoryPresentWhenNeeded() {
+			return this.type != Type.FILESYSTEM || (this.directory != null && !this.directory.isBlank());
+		}
+
+		@AssertTrue(message = "STORAGE_BUCKET, STORAGE_ACCESS_KEY and STORAGE_SECRET_KEY must be set when "
+				+ "STORAGE_TYPE is 's3'")
+		public boolean isS3CompleteWhenNeeded() {
+			return this.type != Type.S3 || (this.s3 != null && notBlank(this.s3.bucket())
+					&& notBlank(this.s3.accessKey()) && notBlank(this.s3.secretKey()));
+		}
+
+		private static boolean notBlank(String value) {
+			return value != null && !value.isBlank();
 		}
 
 	}

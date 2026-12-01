@@ -36,7 +36,7 @@ class SystemStatusIntegrationTest {
 		Integer applied = this.jdbcTemplate
 			.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success", Integer.class);
 
-		assertThat(applied).isEqualTo(4);
+		assertThat(applied).isEqualTo(5);
 	}
 
 	@Test

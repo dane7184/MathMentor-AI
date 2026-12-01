@@ -9,6 +9,7 @@ PostgreSQL 17. The schema is managed by Flyway migrations in
 | --------------------- | --------------------------------------------------------------- |
 | `V1__baseline.sql`    | Enables the `citext` extension                                   |
 | `V2__core_schema.sql` | All tables below                                                 |
+| `V5__problem_images.sql` | `problem_images`, and `problems.image_id` |
 | `V4__chat_message_position.sql` | Adds `chat_messages.position` (explicit order within a session) |
 | `V3__solution_engine_fields.sql` | Adds what the math engine returns: `solutions.input_latex`, `variable`, `verification_detail`; `solution_steps.description` |
 
@@ -24,6 +25,7 @@ PostgreSQL 17. The schema is managed by Flyway migrations in
 
 ```
 users ─┬─< refresh_tokens
+       ├─< problem_images ──< problems          (image_id is optional, SET NULL on delete)
        ├─< problems ─┬─< solutions ──< solution_steps
        │             └─< chat_sessions        (problem_id is optional, SET NULL on delete)
        ├─< chat_sessions ──< chat_messages
@@ -31,9 +33,10 @@ users ─┬─< refresh_tokens
        └─< practice_attempts
 ```
 
-Deleting a user deletes everything they own (`ON DELETE CASCADE` throughout). The one
-exception is `chat_sessions.problem_id`, which is set to null when its problem is deleted,
-so a conversation outlives the problem it started from.
+Deleting a user deletes everything they own (`ON DELETE CASCADE` throughout). Two links
+are set to null instead: `chat_sessions.problem_id` when its problem is deleted, so a
+conversation outlives the problem it started from, and `problems.image_id` when its image
+is deleted, so a problem outlives the photo it was read from.
 
 ## Tables
 
@@ -65,7 +68,19 @@ so a conversation outlives the problem it started from.
 | `title`       | `text` | Optional                                                  |
 | `input_latex` | `text` | 1–4000 characters                                         |
 | `source`      | `text` | `TYPED` (default) or `IMAGE`                              |
+| `image_id`    | `uuid` | → `problem_images`, optional; the photo the problem was read from |
 | `topic`       | `text` | Named by the tutor when a solution is explained; null until then |
+
+**`problem_images`** — an uploaded photo of a problem. The bytes are in object storage.
+
+| Column             | Type      | Notes                                                   |
+| ------------------ | --------- | ------------------------------------------------------- |
+| `user_id`          | `uuid`    | → `users`, cascade                                       |
+| `storage_key`      | `text`    | Unique. Where the bytes are, chosen by the server        |
+| `content_type`     | `text`    | `image/png`, `image/jpeg`, `image/webp` or `image/gif`, from the file's signature |
+| `size_bytes`       | `integer` |                                                         |
+| `recognized_latex` | `text`    | What the vision model read; null if it found no mathematics |
+| `recognition_note` | `text`    | What the model suggests double-checking; null if nothing |
 
 **`solutions`** — the result of one math-engine operation on a problem. A problem can have
 several (solved, factored, differentiated, ...).
@@ -130,5 +145,7 @@ migration when that feature is built.
   parameter sent by JDBC is compared as plain text, which is case-sensitive. The
   application therefore lower-cases addresses before storing and before looking them up
   (`EmailAddress.normalize`).
+- **Image files without rows.** Deleting a user cascades to `problem_images` rows but
+  leaves the stored files. There is no clean-up job yet.
 - **Expired refresh tokens** are deleted for a user when that user signs in. There is no
   scheduled clean-up, so tokens of users who never return stay until one is added.

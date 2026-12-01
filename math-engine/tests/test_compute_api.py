@@ -84,3 +84,22 @@ def test_reports_engine_trouble_as_503(client, monkeypatch):
     broken = client.post("/v1/compute", json={"operation": "solve", "latex": "x=1"})
     assert (broken.status_code, broken.json()["error"]["code"]) == (503, "ENGINE_FAILURE")
     assert "worker died" not in broken.text
+
+
+def test_inspects_a_problem_through_a_worker_process(client):
+    response = client.post("/v1/inspect", json={"latex": "2x+5=15"})
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "input_latex": "2 x + 5 = 15",
+        "kind": "equation",
+        "variables": ["x"],
+        "operations": ["solve"],
+    }
+
+
+def test_inspect_reports_unreadable_input_as_422_with_a_code(client):
+    response = client.post("/v1/inspect", json={"latex": "x+"})
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "INCOMPLETE_INPUT"

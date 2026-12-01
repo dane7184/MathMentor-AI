@@ -75,7 +75,7 @@ class AnthropicTutorModelTest {
 
 	private AnthropicTutorModel model(boolean refusalFallback) {
 		return new AnthropicTutorModel(new AppProperties.Ai(AppProperties.Ai.Provider.ANTHROPIC, "sk-ant-api03-test-key",
-				"claude-opus-5-5", "low", 4000, Duration.ofSeconds(10), 0, refusalFallback,
+				"claude-opus-5-5", null, "low", 4000, Duration.ofSeconds(10), 0, refusalFallback,
 				"http://127.0.0.1:" + this.server.getAddress().getPort()));
 	}
 

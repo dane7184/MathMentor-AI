@@ -29,6 +29,10 @@ of field name to message. Use `error.code` in code; `message` is for people.
 | 403  | `FORBIDDEN`             | Signed in, but not allowed                              |
 | 404  | `NOT_FOUND`             | No such path, or no such resource for this user         |
 | 422  | *(math engine codes)*   | The problem cannot be worked out; see [solutions](#post-apiv1problemsproblemidsolutions) |
+| 400  | `EMPTY_FILE`            | The uploaded file has no content                        |
+| 413  | `FILE_TOO_LARGE` / `CONTENT_TOO_LARGE` | The image is over 5 MB                   |
+| 415  | `UNSUPPORTED_IMAGE_TYPE` | The upload is not a PNG, JPEG, WebP or GIF image       |
+| 503  | `STORAGE_UNAVAILABLE`   | Image storage could not be reached. Retry later         |
 | 409  | `CHAT_SESSION_FULL`     | The tutor session has reached 200 messages; start a new one |
 | 422  | `AI_DECLINED`           | The tutor's model declined to answer                    |
 | 503  | `MATH_ENGINE_UNAVAILABLE` | The math engine is unreachable, busy or failed. Retry later |
@@ -109,14 +113,16 @@ Returns the updated account.
 ### `POST /api/v1/problems`
 
 ```json
-{ "inputLatex": "x^2-5x+6=0", "title": "Optional title" }
+{ "inputLatex": "x^2-5x+6=0", "title": "Optional title", "imageId": null }
 ```
 
 `201` with the problem. `inputLatex` is required, at most 4000 characters; `title` at most
-200.
+200. `imageId` is optional: pass the id of an [uploaded image](#post-apiv1images) when the
+problem was read from a photo, with `inputLatex` set to the LaTeX the student confirmed.
+The problem then has `source: "IMAGE"`.
 
 ```json
-{ "id": "…", "title": null, "inputLatex": "x^2-5x+6=0", "source": "TYPED", "topic": null, "createdAt": "…", "updatedAt": "…" }
+{ "id": "…", "title": null, "inputLatex": "x^2-5x+6=0", "source": "TYPED", "topic": null, "imageId": null, "createdAt": "…", "updatedAt": "…" }
 ```
 
 ### `GET /api/v1/problems?page=0&size=20`
@@ -221,6 +227,60 @@ Calling it again replaces the explanations.
 The tutor only adds words. `expressionLatex`, `resultLatex` and `verified` are the math
 engine's and are never changed by it. Can take several seconds. Fails with
 `AI_NOT_CONFIGURED`, `AI_UNAVAILABLE` or `AI_DECLINED`; nothing is stored on failure.
+
+### `POST /api/v1/images`
+
+Uploads a photo of a problem and reads it as LaTeX. `multipart/form-data` with one part
+named `file`: a PNG, JPEG, WebP or GIF of at most 5 MB. The format is taken from the file
+itself, not from its name or declared type. Can take several seconds.
+
+`201`:
+
+```json
+{
+  "id": "…",
+  "contentType": "image/png",
+  "sizeBytes": 48211,
+  "recognition": { "containsMath": true, "latex": "2x+5=15", "note": "The 5 could be an S." },
+  "engineCheck": {
+    "status": "READABLE",
+    "inputLatex": "2 x + 5 = 15",
+    "kind": "equation",
+    "variables": ["x"],
+    "operations": ["SOLVE"],
+    "errorCode": null,
+    "errorMessage": null
+  },
+  "createdAt": "…"
+}
+```
+
+- `recognition.latex` is the model's reading. **Show it to the student to confirm or
+  correct before creating a problem from it**; `note`, when present, says what to check.
+  When `containsMath` is false, `latex` and `engineCheck` are null.
+- `engineCheck.status` is `READABLE` (with the problem's `kind`, `variables` and the
+  `operations` that make sense for it), `UNREADABLE` (the math engine rejects the LaTeX;
+  `errorCode` and `errorMessage` say why, using the engine's codes), or `UNAVAILABLE`
+  (the engine could not be asked).
+- Nothing is solved, and no problem is created. To save it, call `POST /api/v1/problems`
+  with the confirmed LaTeX and this `id` as `imageId`.
+
+Fails with `EMPTY_FILE`, `FILE_TOO_LARGE`, `UNSUPPORTED_IMAGE_TYPE`, `AI_NOT_CONFIGURED`,
+`AI_UNAVAILABLE`, `AI_DECLINED` or `STORAGE_UNAVAILABLE`; nothing is kept on failure.
+
+### `GET /api/v1/images/{imageId}`
+
+The same description, with `engineCheck` computed afresh.
+
+### `GET /api/v1/images/{imageId}/content`
+
+The image itself, with its `Content-Type`. This is the one endpoint whose body is not the
+JSON envelope. It needs the access token like any other, so an `<img>` tag cannot point at
+it directly; fetch it and use an object URL.
+
+### `DELETE /api/v1/images/{imageId}`
+
+Deletes the image and its file. `204`. Problems created from it are kept.
 
 ### `POST /api/v1/tutor/sessions`
 
@@ -353,6 +413,23 @@ Runs a SymPy self-check. `200` when it passes:
   "steps": [ { "description": "…", "expression_latex": "2 x = 10", "verified": true } ]
 }
 ```
+
+### `POST /v1/inspect`
+
+```json
+{ "latex": "2x+5=15" }
+```
+
+Reads a problem without working on it. `200`:
+
+```json
+{ "input_latex": "2 x + 5 = 15", "kind": "equation", "variables": ["x"], "operations": ["solve"] }
+```
+
+`kind` is `equation`, `inequality` or `expression`. `operations` lists what makes sense
+for it. `422` and `503` as for `/v1/compute`.
+
+### Errors
 
 `422` with `{ "error": { "code": "…", "message": "…" } }` when the problem cannot be worked
 out (the codes are the ones listed for the backend's solutions endpoint). `503` with the

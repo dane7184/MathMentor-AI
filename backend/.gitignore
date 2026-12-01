@@ -34,3 +34,6 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### Uploaded images when running locally ###
+/data/

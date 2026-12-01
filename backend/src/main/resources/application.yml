@@ -14,6 +14,11 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  servlet:
+    multipart:
+      # Uploaded images. Larger requests are rejected before they are read.
+      max-file-size: 5MB
+      max-request-size: 6MB
 
 server:
   port: ${SERVER_PORT:8080}
@@ -43,6 +48,8 @@ mathmentor:
     # Required when a provider is set. Used only by the backend; never sent to a client.
     api-key: ${LLM_API_KEY:}
     model: ${LLM_MODEL:claude-opus-5-5}
+    # Model that reads photos of problems. Empty means the same model as above.
+    vision-model: ${LLM_VISION_MODEL:}
     # How much effort the model spends on a chat reply: low, medium, high, xhigh or max.
     effort: ${LLM_EFFORT:medium}
     max-output-tokens: 8000
@@ -51,3 +58,14 @@ mathmentor:
     # If the provider's safety filter declines a request, let it retry on its
     # recommended fallback model. Turn off for a model that does not support this.
     refusal-fallback: ${LLM_REFUSAL_FALLBACK:true}
+  storage:
+    # Where uploaded images are kept: "filesystem" (a directory) or "s3" (S3-compatible).
+    type: ${STORAGE_TYPE:filesystem}
+    directory: ${STORAGE_DIRECTORY:./data/images}
+    s3:
+      # Leave the endpoint empty for AWS; set it for MinIO or another S3-compatible service.
+      endpoint: ${STORAGE_ENDPOINT:}
+      region: ${STORAGE_REGION:us-east-1}
+      bucket: ${STORAGE_BUCKET:}
+      access-key: ${STORAGE_ACCESS_KEY:}
+      secret-key: ${STORAGE_SECRET_KEY:}

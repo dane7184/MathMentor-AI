@@ -15,7 +15,8 @@ RUN ./gradlew --no-daemon bootJar -x test
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 
-RUN useradd --system --no-create-home mathmentor
+# /data/images holds uploaded images (filesystem storage). Mount a volume there to keep them.
+RUN useradd --system --no-create-home mathmentor     && mkdir -p /data/images && chown mathmentor /data/images
 COPY --from=build /workspace/build/libs/*.jar app.jar
 
 USER mathmentor

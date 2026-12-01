@@ -89,6 +89,10 @@ npm run dev
   prompts that ask the model to calculate.
 - **To try the tutor locally**, set `LLM_PROVIDER=anthropic` and `LLM_API_KEY` in `.env`
   (or as environment variables for `bootRun`). Calls cost money.
+- **Uploaded images** are kept in `backend/data/images` when the backend runs outside
+  Docker (git-ignored), and in the `image-data` volume in Compose. Tests replace the
+  vision model with `@MockitoBean VisionModel` and write to `build/test-images`.
+  `S3ImageStorageTest` starts MinIO in a container.
 - **Configuration** is read from environment variables. Add new ones to `.env.example`,
   `docker-compose.yml` and the README table.
 - **Frontend**: Next.js 16 differs from older versions (Cache Components are enabled).

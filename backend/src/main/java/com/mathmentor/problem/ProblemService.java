@@ -3,6 +3,7 @@ package com.mathmentor.problem;
 import java.util.UUID;
 
 import com.mathmentor.common.ApiException;
+import com.mathmentor.image.ProblemImageRepository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -21,14 +22,25 @@ public class ProblemService {
 
 	private final ProblemRepository problems;
 
-	public ProblemService(ProblemRepository problems) {
+	private final ProblemImageRepository images;
+
+	public ProblemService(ProblemRepository problems, ProblemImageRepository images) {
 		this.problems = problems;
+		this.images = images;
 	}
 
 	@Transactional
 	public Problem create(UUID userId, CreateProblemRequest request) {
 		String title = (request.title() == null || request.title().isBlank()) ? null : request.title().strip();
-		return this.problems.save(new Problem(userId, title, request.inputLatex().strip()));
+		String latex = request.inputLatex().strip();
+		if (request.imageId() == null) {
+			return this.problems.save(new Problem(userId, title, latex));
+		}
+		// The image must be one this user uploaded.
+		if (!this.images.existsByIdAndUserId(request.imageId(), userId)) {
+			throw ApiException.notFound("Image");
+		}
+		return this.problems.save(Problem.fromImage(userId, title, latex, request.imageId()));
 	}
 
 	/** Newest first. Out-of-range paging values are clamped instead of rejected. */

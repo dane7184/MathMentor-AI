@@ -34,6 +34,17 @@ class ComputeResponse(BaseModel):
     steps: list[StepResponse]
 
 
+class InspectRequest(BaseModel):
+    latex: str = Field(min_length=1, max_length=10 * MAX_LATEX_LENGTH, description="The problem, as LaTeX.")
+
+
+class InspectResponse(BaseModel):
+    input_latex: str = Field(description="The problem as the engine read it.")
+    kind: Literal["equation", "inequality", "expression"]
+    variables: list[str]
+    operations: list[Operation] = Field(description="The operations that make sense for this problem.")
+
+
 class ErrorDetail(BaseModel):
     code: str
     message: str

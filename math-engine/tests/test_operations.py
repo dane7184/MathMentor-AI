@@ -259,3 +259,64 @@ def test_solve_combines_like_terms_as_a_step_but_not_a_mere_reordering():
 
     reordered = compute("solve", r"5+2x=15")["steps"]
     assert "Expand" not in reordered[0]["description"]
+
+
+# ------------------------------------------------------------------ inspect
+
+
+@pytest.mark.parametrize(
+    ("source", "kind", "variables", "operations"),
+    [
+        (r"2x+5=15", "equation", ["x"], ["solve"]),
+        (r"x+1=x+2", "equation", ["x"], ["solve"]),
+        (r"2x+1>5", "inequality", ["x"], ["solve"]),
+        (r"a x+b=0", "equation", ["a", "b", "x"], ["solve"]),
+        (r"x^2-5x+6", "expression", ["x"], ["simplify", "expand", "factor", "differentiate", "integrate"]),
+        (r"\int_0^1 x^2\,dx", "expression", [], ["evaluate"]),
+        (r"\frac{d}{dx}\left(x^3\right)", "expression", ["x"], ["evaluate"]),
+        (r"3\cdot4+2", "expression", [], ["evaluate"]),
+    ],
+)
+def test_inspect_describes_a_problem_without_solving_it(source, kind, variables, operations):
+    from app.services.operations import inspect
+
+    description = inspect(source)
+
+    assert description["kind"] == kind
+    assert description["variables"] == variables
+    assert description["operations"] == operations
+    assert description["input_latex"]
+
+
+def test_inspect_rejects_what_compute_would_reject_as_unreadable():
+    from app.services.operations import inspect
+
+    for source, code in [(r"x+", "INCOMPLETE_INPUT"), (r"\foo x", "UNSUPPORTED_INPUT"), (r"9^{9^{9}}", "CANNOT_COMPUTE")]:
+        with pytest.raises(MathInputError) as error:
+            inspect(source)
+        assert error.value.code == code
+
+
+def test_every_operation_inspect_suggests_can_be_computed():
+    from app.services.operations import inspect
+
+    for source in [r"2x+5=15", r"x^2\le 4", r"x^2-5x+6", r"\int_0^1 x^2\,dx", r"\frac{1}{2}+\frac{1}{3}"]:
+        for operation in inspect(source)["operations"]:
+            assert compute(operation, source)["result_latex"]
+
+
+@pytest.mark.parametrize(
+    ("operation", "source", "expected"),
+    [
+        ("solve", r"x^2-5x+6=0", "x^{2} - 5 x + 6 = 0"),
+        ("factor", r"x^2-5x+6", "x^{2} - 5 x + 6"),
+        ("solve", r"2(x+3)=4x+10", r"2 \left(x + 3\right) = 4 x + 10"),
+        ("simplify", r"\frac{x^2-1}{x-1}", r"\frac{x^{2} - 1}{x - 1}"),
+        # SymPy prints the terms of a sum in its own order; nothing is computed.
+        ("evaluate", r"3\cdot4+2", r"2 + 3 \cdot 4"),
+        ("evaluate", r"1+2+3+4", "1 + 2 + 3 + 4"),
+        ("evaluate", r"\int_0^1 x^2+x+1\,dx", r"\int\limits_{0}^{1} \left(x^{2} + x + 1\right)\, dx"),
+    ],
+)
+def test_the_problem_is_echoed_unevaluated_and_without_brackets_nobody_wrote(operation, source, expected):
+    assert compute(operation, source)["input_latex"] == expected

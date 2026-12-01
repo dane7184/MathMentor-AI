@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="MATH_ENGINE_")
 
     app_name: str = "MathMentor Math Engine"
-    version: str = "0.2.0"
+    version: str = "0.3.0"
     log_level: str = "INFO"
 
     # A computation that runs longer than this is stopped and reported as too hard.

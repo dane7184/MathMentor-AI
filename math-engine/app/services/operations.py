@@ -48,6 +48,39 @@ def compute(operation: str, source: str, variable: str | None = None) -> dict:
     return asdict(computation)
 
 
+def inspect(source: str) -> dict:
+    """Reads a problem without working on it: what kind of thing it is and what can be done.
+
+    Raises MathInputError exactly when `compute` would reject the input as unreadable, so
+    a caller can find that out before choosing an operation.
+    """
+    shown = latex.parse(source)
+    problem = latex.normalize(shown)
+    if isinstance(problem, Relational):
+        kind = "equation" if isinstance(problem, sympy.Eq) else "inequality"
+        operations = ["solve"]
+    elif _unevaluated(problem) or not problem.free_symbols:
+        kind = "expression"
+        operations = ["evaluate"]
+    else:
+        kind = "expression"
+        operations = ["simplify", "expand", "factor", "differentiate", "integrate"]
+    return {
+        "input_latex": _as_typed(shown),
+        "kind": kind,
+        "variables": sorted(symbol.name for symbol in problem.free_symbols),
+        "operations": operations,
+    }
+
+
+_TASKS = {"compute": compute, "inspect": inspect}
+
+
+def run_task(task: str, *arguments):
+    """Entry point for worker processes: runs one of the engine's tasks by name."""
+    return _TASKS[task](*arguments)
+
+
 # ---------------------------------------------------------------- helpers
 
 
@@ -73,6 +106,11 @@ def _require_expression(parsed: sympy.Basic, action: str) -> sympy.Expr:
     if isinstance(parsed, Relational):
         raise MathInputError("NOT_AN_EXPRESSION", f"Only an expression can be {action}, not an equation or inequality.")
     return parsed
+
+
+def _as_typed(shown: sympy.Basic) -> str:
+    """LaTeX of the problem as it was entered."""
+    return sympy.latex(latex.presentable(shown))
 
 
 def _unevaluated(result: sympy.Basic) -> bool:
@@ -143,7 +181,7 @@ def _solve(parsed: sympy.Basic, shown: sympy.Basic, requested: str | None) -> Co
         steps.append(_result_step(description, result_latex, check))
     return Computation(
         operation="solve",
-        input_latex=sympy.latex(shown),
+        input_latex=_as_typed(shown),
         result_latex=result_latex,
         verified=check.verified,
         verification=check.detail,
@@ -178,7 +216,7 @@ def _rewrite(
         result_latex = sympy.latex(result)
         return Computation(
             operation=operation,
-            input_latex=sympy.latex(shown),
+            input_latex=_as_typed(shown),
             result_latex=result_latex,
             verified=check.verified,
             verification=check.detail,
@@ -207,7 +245,7 @@ def _differentiate(parsed: sympy.Basic, shown: sympy.Basic, requested: str | Non
     result_latex = sympy.latex(result)
     return Computation(
         operation="differentiate",
-        input_latex=sympy.latex(sympy.Derivative(shown, variable)),
+        input_latex=_as_typed(sympy.Derivative(shown, variable)),
         result_latex=result_latex,
         verified=check.verified,
         verification=check.detail,
@@ -234,7 +272,7 @@ def _integrate(parsed: sympy.Basic, shown: sympy.Basic, requested: str | None) -
     result_latex = f"{sympy.latex(result)} + C"
     return Computation(
         operation="integrate",
-        input_latex=sympy.latex(sympy.Integral(shown, variable)),
+        input_latex=_as_typed(sympy.Integral(shown, variable)),
         result_latex=result_latex,
         verified=check.verified,
         verification=check.detail,
@@ -299,7 +337,7 @@ def _evaluate(parsed: sympy.Basic, shown: sympy.Basic, requested: str | None) ->
     result_latex = sympy.latex(result) + suffix
     return Computation(
         operation="evaluate",
-        input_latex=sympy.latex(shown),
+        input_latex=_as_typed(shown),
         result_latex=result_latex,
         verified=check.verified,
         verification=check.detail,

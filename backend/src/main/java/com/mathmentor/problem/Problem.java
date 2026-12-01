@@ -29,6 +29,10 @@ public class Problem extends AuditedEntity {
 	/** The area of mathematics, as named by the tutor; null until a solution is explained. */
 	private String topic;
 
+	/** The uploaded image this problem was read from; null for a typed problem. */
+	@Column(name = "image_id", updatable = false)
+	private UUID imageId;
+
 	protected Problem() {
 	}
 
@@ -36,6 +40,18 @@ public class Problem extends AuditedEntity {
 		this.userId = userId;
 		this.title = title;
 		this.inputLatex = inputLatex;
+	}
+
+	/** Creates a problem that was read from an uploaded image. */
+	public static Problem fromImage(UUID userId, String title, String inputLatex, UUID imageId) {
+		Problem problem = new Problem(userId, title, inputLatex);
+		problem.source = ProblemSource.IMAGE;
+		problem.imageId = imageId;
+		return problem;
+	}
+
+	public UUID getImageId() {
+		return this.imageId;
 	}
 
 	public UUID getUserId() {

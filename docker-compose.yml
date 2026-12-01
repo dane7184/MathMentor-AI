@@ -50,9 +50,20 @@ services:
       LLM_PROVIDER: ${LLM_PROVIDER:-none}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-claude-opus-5-5}
+      LLM_VISION_MODEL: ${LLM_VISION_MODEL:-}
       LLM_EFFORT: ${LLM_EFFORT:-medium}
       LLM_REFUSAL_FALLBACK: ${LLM_REFUSAL_FALLBACK:-true}
+      # Uploaded images: a volume by default, or an S3-compatible bucket.
+      STORAGE_TYPE: ${STORAGE_TYPE:-filesystem}
+      STORAGE_DIRECTORY: /data/images
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-}
+      STORAGE_REGION: ${STORAGE_REGION:-us-east-1}
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-}
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:-}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:-}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+    volumes:
+      - image-data:/data/images
     ports:
       - "${BACKEND_HOST_PORT:-8080}:8080"
     depends_on:
@@ -80,3 +91,4 @@ services:
 
 volumes:
   postgres-data:
+  image-data:
