@@ -46,6 +46,12 @@ services:
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
       MATH_ENGINE_URL: http://math-engine:8000
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      # The tutor's language model. With LLM_PROVIDER=none the tutor is switched off.
+      LLM_PROVIDER: ${LLM_PROVIDER:-none}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-claude-opus-5-5}
+      LLM_EFFORT: ${LLM_EFFORT:-medium}
+      LLM_REFUSAL_FALLBACK: ${LLM_REFUSAL_FALLBACK:-true}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
     ports:
       - "${BACKEND_HOST_PORT:-8080}:8080"

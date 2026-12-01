@@ -45,6 +45,11 @@ public class ProblemService {
 	}
 
 	@Transactional
+	public void setTopic(UUID userId, UUID problemId, String topic) {
+		get(userId, problemId).setTopic(topic);
+	}
+
+	@Transactional
 	public void delete(UUID userId, UUID problemId) {
 		this.problems.delete(get(userId, problemId));
 	}

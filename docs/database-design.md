@@ -9,6 +9,7 @@ PostgreSQL 17. The schema is managed by Flyway migrations in
 | --------------------- | --------------------------------------------------------------- |
 | `V1__baseline.sql`    | Enables the `citext` extension                                   |
 | `V2__core_schema.sql` | All tables below                                                 |
+| `V4__chat_message_position.sql` | Adds `chat_messages.position` (explicit order within a session) |
 | `V3__solution_engine_fields.sql` | Adds what the math engine returns: `solutions.input_latex`, `variable`, `verification_detail`; `solution_steps.description` |
 
 ## Conventions
@@ -64,7 +65,7 @@ so a conversation outlives the problem it started from.
 | `title`       | `text` | Optional                                                  |
 | `input_latex` | `text` | 1–4000 characters                                         |
 | `source`      | `text` | `TYPED` (default) or `IMAGE`                              |
-| `topic`       | `text` | Null until topic detection exists (Phase 5)               |
+| `topic`       | `text` | Named by the tutor when a solution is explained; null until then |
 
 **`solutions`** — the result of one math-engine operation on a problem. A problem can have
 several (solved, factored, differentiated, ...).
@@ -79,7 +80,7 @@ several (solved, factored, differentiated, ...).
 | `final_answer_latex`  | `text`  | The answer                                            |
 | `verified`            | `boolean` | Whether the answer passed an independent check      |
 | `verification_detail` | `text`  | How it was checked, or why it could not be            |
-| `concepts`            | `jsonb` | Array of concept names; empty until Phase 5           |
+| `concepts`            | `jsonb` | Array of concept names, written by the tutor; empty until explained |
 | `error_message`       | `text`  | Reserved with `FAILED`                                |
 
 **`solution_steps`** — the ordered steps of a solution.
@@ -91,7 +92,25 @@ several (solved, factored, differentiated, ...).
 | `description`      | `text`    | What the engine did ("Divide both sides by 2.")       |
 | `expression_latex` | `text`    | The expression or equation reached                    |
 | `verified`         | `boolean` | Whether this step was independently checked           |
-| `explanation`      | `text`    | The tutor's explanation; null until Phase 5           |
+| `explanation`      | `text`    | The tutor's explanation; null until the solution is explained |
+
+**`chat_sessions`** — a conversation with the tutor.
+
+| Column       | Type   | Notes                                                       |
+| ------------ | ------ | ----------------------------------------------------------- |
+| `user_id`    | `uuid` | → `users`, cascade                                           |
+| `problem_id` | `uuid` | → `problems`, optional; set to null if the problem is deleted |
+| `title`      | `text` | Given by the client, or taken from the first message         |
+
+**`chat_messages`** — the messages of a session. Tool calls the model makes while
+composing a reply are not stored, only the reply.
+
+| Column       | Type      | Notes                                                    |
+| ------------ | --------- | -------------------------------------------------------- |
+| `session_id` | `uuid`    | → `chat_sessions`, cascade                                |
+| `position`   | `integer` | Order within the session, from 1; unique per session      |
+| `role`       | `text`    | `USER` or `ASSISTANT`                                     |
+| `content`    | `text`    |                                                          |
 
 ### Created, not written to yet
 
@@ -101,8 +120,6 @@ migration when that feature is built.
 
 | Table                | Purpose                                                        | Phase |
 | -------------------- | -------------------------------------------------------------- | ----- |
-| `chat_sessions`      | A tutor conversation, optionally about one problem               | 5 |
-| `chat_messages`      | Messages of a session: `role` (`USER`/`ASSISTANT`), `content`    | 5 |
 | `practice_sets`      | Generated question set: `topic`, `difficulty` (`EASY`/`MEDIUM`/`HARD`) | 7 |
 | `practice_questions` | Ordered questions of a set: `position` (unique per set), `question_latex`, `answer_latex` | 7 |
 | `practice_attempts`  | A user's answer to a question: `answer_latex`, `correct`         | 7 |

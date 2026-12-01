@@ -113,11 +113,16 @@ class SchemaMappingIntegrationTest {
 		User user = newUser();
 		Problem problem = this.problems.save(new Problem(user.getId(), null, "x^2=4"));
 		ChatSession session = this.chatSessions.save(new ChatSession(user.getId(), problem.getId(), "Square roots"));
-		this.chatMessages.save(new ChatMessage(session.getId(), ChatRole.USER, "Why are there two answers?"));
-		this.chatMessages.save(new ChatMessage(session.getId(), ChatRole.ASSISTANT, "Because (-2)^2 is also 4."));
+		// Saved out of order: the stored position decides the order, not the time of saving.
+		this.chatMessages.save(new ChatMessage(session.getId(), 2, ChatRole.ASSISTANT, "Because (-2)^2 is also 4."));
+		this.chatMessages.save(new ChatMessage(session.getId(), 1, ChatRole.USER, "Why are there two answers?"));
 
-		assertThat(this.chatMessages.findBySessionIdOrderByCreatedAtAsc(session.getId())).extracting(ChatMessage::getRole)
+		assertThat(this.chatMessages.findBySessionIdOrderByPositionAsc(session.getId())).extracting(ChatMessage::getRole)
 			.containsExactly(ChatRole.USER, ChatRole.ASSISTANT);
+		assertThat(this.chatMessages.findLastPosition(session.getId())).isEqualTo(2);
+		assertThatThrownBy(
+				() -> this.chatMessages.saveAndFlush(new ChatMessage(session.getId(), 2, ChatRole.USER, "Duplicate")))
+			.isInstanceOf(DataIntegrityViolationException.class);
 
 		this.problems.deleteById(problem.getId());
 
@@ -157,7 +162,7 @@ class SchemaMappingIntegrationTest {
 		solution.addStep("State the solution.", "x=1", false);
 		this.solutions.save(solution);
 		ChatSession session = this.chatSessions.save(new ChatSession(user.getId(), null, null));
-		this.chatMessages.save(new ChatMessage(session.getId(), ChatRole.USER, "Hello"));
+		this.chatMessages.save(new ChatMessage(session.getId(), 1, ChatRole.USER, "Hello"));
 		PracticeSet set = new PracticeSet(user.getId(), "Algebra", Difficulty.HARD);
 		set.addQuestion("x=1", "x=1");
 		this.practiceSets.save(set);

@@ -49,8 +49,10 @@ class MathEngineClientTest {
 	private MathEngineClient client(String baseUrl) {
 		return new MathEngineClient(new AppProperties(
 				new AppProperties.MathEngine(baseUrl, Duration.ofSeconds(2), Duration.ofSeconds(5)),
-				new AppProperties.Cors(List.of("http://localhost:3000")), new AppProperties.Security(
-						"x".repeat(32), Duration.ofMinutes(15), Duration.ofDays(30))));
+				new AppProperties.Cors(List.of("http://localhost:3000")),
+				new AppProperties.Security("x".repeat(32), Duration.ofMinutes(15), Duration.ofDays(30)),
+				new AppProperties.Ai(AppProperties.Ai.Provider.NONE, null, "claude-opus-5-5", "medium", 8000,
+						Duration.ofSeconds(30), 0, true, null)));
 	}
 
 	private MathEngineClient client() {

@@ -26,7 +26,7 @@ public class Problem extends AuditedEntity {
 	@Column(nullable = false)
 	private ProblemSource source = ProblemSource.TYPED;
 
-	/** Set by topic detection (Phase 5); null until then. */
+	/** The area of mathematics, as named by the tutor; null until a solution is explained. */
 	private String topic;
 
 	protected Problem() {
@@ -56,6 +56,10 @@ public class Problem extends AuditedEntity {
 
 	public String getTopic() {
 		return this.topic;
+	}
+
+	public void setTopic(String topic) {
+		this.topic = topic;
 	}
 
 }

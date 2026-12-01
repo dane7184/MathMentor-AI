@@ -1,6 +1,7 @@
 package com.mathmentor.solution;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import com.mathmentor.common.ApiException;
@@ -15,6 +16,7 @@ import org.slf4j.LoggerFactory;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Produces solutions by sending a problem to the math engine and storing what comes back.
@@ -65,6 +67,16 @@ public class SolutionService {
 		solution.complete(computation.inputLatex(), computation.variable(), computation.resultLatex(),
 				computation.verified(), computation.verification());
 		return this.solutions.save(solution);
+	}
+
+	/** Stores the tutor's explanations and concepts on a solution and returns it reloaded. */
+	@Transactional
+	public Solution applyExplanation(UUID userId, UUID problemId, UUID solutionId, Map<Integer, String> stepExplanations,
+			List<String> concepts) {
+		Solution solution = get(userId, problemId, solutionId);
+		solution.explainSteps(stepExplanations);
+		solution.setConcepts(concepts);
+		return this.solutions.saveAndFlush(solution);
 	}
 
 	public List<Solution> list(UUID userId, UUID problemId) {

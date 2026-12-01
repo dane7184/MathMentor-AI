@@ -91,9 +91,23 @@ public class Solution extends AuditedEntity {
 		this.errorMessage = null;
 	}
 
-	/** Records the concepts the solution uses. Filled in by topic detection (Phase 5). */
+	/** Records the concepts the solution uses, as named by the tutor. */
 	public void setConcepts(List<String> concepts) {
 		this.concepts = new ArrayList<>(concepts);
+	}
+
+	/**
+	 * Attaches the tutor's explanation to each step, by step number. Steps without an
+	 * entry keep what they had. Only explanations change: the mathematics of a step is
+	 * the engine's and cannot be edited.
+	 */
+	public void explainSteps(java.util.Map<Integer, String> explanations) {
+		for (SolutionStep step : this.steps) {
+			String explanation = explanations.get(step.getStepNumber());
+			if (explanation != null) {
+				step.setExplanation(explanation);
+			}
+		}
 	}
 
 	public String getInputLatex() {

@@ -49,6 +49,10 @@ public class SolutionStep extends CreatedEntity {
 		return this.description;
 	}
 
+	void setExplanation(String explanation) {
+		this.explanation = explanation;
+	}
+
 	public int getStepNumber() {
 		return this.stepNumber;
 	}

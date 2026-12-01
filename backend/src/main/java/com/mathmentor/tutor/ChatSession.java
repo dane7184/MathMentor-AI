@@ -7,10 +7,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 
-/**
- * A conversation between a user and the tutor, optionally about one problem. The tutor
- * arrives in Phase 5; nothing writes these yet.
- */
+/** A conversation between a user and the tutor, optionally about one problem. */
 @Entity
 @Table(name = "chat_sessions")
 public class ChatSession extends AuditedEntity {
@@ -30,6 +27,10 @@ public class ChatSession extends AuditedEntity {
 	public ChatSession(UUID userId, UUID problemId, String title) {
 		this.userId = userId;
 		this.problemId = problemId;
+		this.title = title;
+	}
+
+	public void setTitle(String title) {
 		this.title = title;
 	}
 

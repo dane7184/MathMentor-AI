@@ -29,7 +29,11 @@ of field name to message. Use `error.code` in code; `message` is for people.
 | 403  | `FORBIDDEN`             | Signed in, but not allowed                              |
 | 404  | `NOT_FOUND`             | No such path, or no such resource for this user         |
 | 422  | *(math engine codes)*   | The problem cannot be worked out; see [solutions](#post-apiv1problemsproblemidsolutions) |
+| 409  | `CHAT_SESSION_FULL`     | The tutor session has reached 200 messages; start a new one |
+| 422  | `AI_DECLINED`           | The tutor's model declined to answer                    |
 | 503  | `MATH_ENGINE_UNAVAILABLE` | The math engine is unreachable, busy or failed. Retry later |
+| 503  | `AI_NOT_CONFIGURED`     | No language model is set up on this server              |
+| 503  | `AI_UNAVAILABLE`        | The model could not be reached or gave an unusable answer. Retry later |
 | 405  | `METHOD_NOT_ALLOWED`    | The path exists but not with this method                |
 | 409  | `EMAIL_TAKEN`           | Registering an address that already has an account      |
 | 500  | `INTERNAL_ERROR`        | Unexpected failure; details are in the server log only  |
@@ -179,7 +183,8 @@ Runs a math-engine operation on the problem and stores the result.
   unverified.**
 - `steps` always ends with the answer. Linear and quadratic equations have the working
   before it; other problems have only that one step.
-- `explanation` and `concepts` are filled in by the tutor (Phase 5).
+- `explanation` and `concepts` are empty until the solution is
+  [explained](#post-apiv1problemsproblemidsolutionssolutionidexplanation).
 
 When the engine cannot work the problem out the response is `422`, nothing is stored, and
 `error.code` is one of:
@@ -206,6 +211,70 @@ All solutions of the problem, newest first, each in the format above (not paged)
 ### `GET /api/v1/problems/{problemId}/solutions/{solutionId}`
 
 One solution. `404` if it does not belong to that problem, or the problem to the caller.
+
+### `POST /api/v1/problems/{problemId}/solutions/{solutionId}/explanation`
+
+Asks the tutor to explain a solution. No body. Returns the solution in the usual format
+with `steps[].explanation` and `concepts` filled in, and sets the problem's `topic`.
+Calling it again replaces the explanations.
+
+The tutor only adds words. `expressionLatex`, `resultLatex` and `verified` are the math
+engine's and are never changed by it. Can take several seconds. Fails with
+`AI_NOT_CONFIGURED`, `AI_UNAVAILABLE` or `AI_DECLINED`; nothing is stored on failure.
+
+### `POST /api/v1/tutor/sessions`
+
+Starts a conversation with the tutor.
+
+```json
+{ "problemId": "…", "title": "Optional title" }
+```
+
+Both fields are optional. With `problemId` (one of the caller's problems) the tutor is
+told the problem and the engine's solutions of it. `201`:
+
+```json
+{ "id": "…", "problemId": "…", "title": null, "createdAt": "…" }
+```
+
+### `GET /api/v1/tutor/sessions?page=0&size=20`
+
+The caller's sessions, newest first, paged like problems, without messages.
+
+### `GET /api/v1/tutor/sessions/{sessionId}`
+
+One session with `messages`, oldest first:
+
+```json
+{ "id": "…", "problemId": null, "title": "How do I solve 2x+5=15?", "createdAt": "…",
+  "messages": [ { "id": "…", "role": "USER", "content": "…", "createdAt": "…" },
+                { "id": "…", "role": "ASSISTANT", "content": "…", "createdAt": "…" } ] }
+```
+
+### `POST /api/v1/tutor/sessions/{sessionId}/messages`
+
+Sends a message and waits for the tutor's reply (not streamed; it can take several
+seconds, longer when the tutor consults the math engine).
+
+```json
+{ "content": "How do I start?" }
+```
+
+`content` is required, at most 4000 characters. `201`:
+
+```json
+{ "userMessage":  { "id": "…", "role": "USER", "content": "How do I start?", "createdAt": "…" },
+  "tutorMessage": { "id": "…", "role": "ASSISTANT", "content": "…", "createdAt": "…" } }
+```
+
+The tutor writes mathematics as LaTeX between `\(` `\)` and `\[` `\]`. If the tutor cannot
+answer (`AI_NOT_CONFIGURED`, `AI_UNAVAILABLE`, `AI_DECLINED`) neither message is stored,
+so the same message can be sent again. A session takes at most 200 messages
+(`CHAT_SESSION_FULL`).
+
+### `DELETE /api/v1/tutor/sessions/{sessionId}`
+
+Deletes the session and its messages. `204`.
 
 ### `GET /api/v1/system/status` (public)
 

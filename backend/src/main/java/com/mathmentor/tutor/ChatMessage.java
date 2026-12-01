@@ -16,6 +16,10 @@ public class ChatMessage extends CreatedEntity {
 	@Column(name = "session_id", nullable = false, updatable = false)
 	private UUID sessionId;
 
+	/** Order within the session, from 1. */
+	@Column(nullable = false, updatable = false)
+	private int position;
+
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, updatable = false)
 	private ChatRole role;
@@ -26,10 +30,15 @@ public class ChatMessage extends CreatedEntity {
 	protected ChatMessage() {
 	}
 
-	public ChatMessage(UUID sessionId, ChatRole role, String content) {
+	public ChatMessage(UUID sessionId, int position, ChatRole role, String content) {
 		this.sessionId = sessionId;
+		this.position = position;
 		this.role = role;
 		this.content = content;
+	}
+
+	public int getPosition() {
+		return this.position;
 	}
 
 	public UUID getSessionId() {

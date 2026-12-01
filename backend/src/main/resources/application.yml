@@ -37,3 +37,17 @@ mathmentor:
     jwt-secret: ${JWT_SECRET:}
     access-token-ttl: ${ACCESS_TOKEN_TTL:15m}
     refresh-token-ttl: ${REFRESH_TOKEN_TTL:30d}
+  ai:
+    # "none" switches the tutor off: its endpoints answer 503 AI_NOT_CONFIGURED.
+    provider: ${LLM_PROVIDER:none}
+    # Required when a provider is set. Used only by the backend; never sent to a client.
+    api-key: ${LLM_API_KEY:}
+    model: ${LLM_MODEL:claude-opus-5-5}
+    # How much effort the model spends on a chat reply: low, medium, high, xhigh or max.
+    effort: ${LLM_EFFORT:medium}
+    max-output-tokens: 8000
+    request-timeout: 120s
+    max-retries: 2
+    # If the provider's safety filter declines a request, let it retry on its
+    # recommended fallback model. Turn off for a model that does not support this.
+    refusal-fallback: ${LLM_REFUSAL_FALLBACK:true}

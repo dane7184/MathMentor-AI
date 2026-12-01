@@ -10,7 +10,7 @@ Next.js frontend
     v
 Spring Boot REST API ──── PostgreSQL
     │
-    ├── (Phase 5) AI provider   – explanations, hints, topic detection
+    ├── AI provider             – explanations, hints, topic detection
     ├── (Phase 6) Image storage – S3-compatible
     └── Python math engine      – SymPy calculations and verification
 ```
@@ -59,7 +59,7 @@ The backend has accounts, authentication and the first resource API. See
 - **Accounts**: register, sign in, refresh, sign out, read and update the own profile.
 - **Problems**: create, list, read and delete saved problems, private to their owner.
 - **Schema** for solutions, tutor chat and practice. Solutions got their endpoints in
-  Phase 4; chat and practice have entities and repositories only until Phases 5 and 7.
+  Phase 4 and chat in Phase 5; practice has entities and repositories only until Phase 7.
 - **One error format**: every failure, including security failures and unknown paths, is
   returned in the `ApiResponse` envelope with a stable `error.code`.
 
@@ -89,6 +89,24 @@ POST /api/v1/problems/{id}/solutions  { "operation": "SOLVE" }
   problem gets a single step: the result.
 - **Not connected to the frontend.** The solutions API needs a signed-in user and the
   frontend has no sign-in yet.
+
+## What exists after Phase 5
+
+The tutor: a language model that explains and converses, and never computes.
+
+- **Explanations.** `POST .../solutions/{id}/explanation` gives the model a solution the
+  engine produced and stores what it says: an explanation per step, the concepts involved,
+  and the problem's topic.
+- **Chat.** A tutor session is a stored conversation, optionally about one problem. The
+  model sees the conversation, the problem, the engine's solutions of it, and a `compute`
+  tool backed by the math engine.
+- **Off by default.** With `LLM_PROVIDER=none` both features answer `503 AI_NOT_CONFIGURED`
+  and everything else works.
+- **Not run against a real model yet.** No API key was available while this was built. The
+  Claude integration is tested against a local server that plays the Messages API, which
+  checks the requests sent and how each kind of reply is handled, but not how well the
+  model tutors. Expect to tune the prompts once it runs for real.
+- **Not connected to the frontend**, for the same reason as solving: no sign-in pages.
 
 ## Math engine layout
 
@@ -143,7 +161,8 @@ com.mathmentor
 ├── user/         accounts and the profile endpoint
 ├── problem/      saved problems (CRUD)
 ├── solution/     solutions and their steps, created by the math engine
-├── tutor/        chat sessions and messages  (entities only until Phase 5)
+├── ai/           TutorModel (the provider abstraction) and its implementations
+├── tutor/        explanations of solutions, chat sessions, the engine tool
 ├── practice/     practice sets and attempts  (entities only until Phase 7)
 ├── system/       system status endpoint
 └── mathengine/   HTTP client for the Python service (health, compute)
@@ -243,6 +262,42 @@ waits 15 s for the engine, so the engine's own answer always arrives first.
 **The backend never does mathematics.** `SolutionService` passes the problem to the engine
 and stores the answer unchanged. An engine rejection becomes HTTP 422 with the engine's
 error code and nothing is stored; an unreachable engine becomes 503.
+
+**The model writes words; it cannot change mathematics.** For an explanation the model is
+given the engine's steps and returns text keyed by step number. Only that text, the
+concept names and the topic are stored; expressions, answers and verified flags have no
+code path from the model. An answer that does not cover every step is rejected, so a
+solution is never half-explained. This does not stop the model from writing a wrong
+sentence about a correct step. That risk is reduced by the prompt, not removed.
+
+**In chat, results come from the engine through a tool.** The model is told never to
+calculate and is given `compute`, which calls the math engine and reports the result with
+its verified flag. Engine errors go back to the model as tool errors so it can tell the
+student what could not be computed. This is an instruction the model follows, not a
+guarantee: nothing checks a chat reply for numbers the model made up.
+
+**Provider abstraction: `TutorModel`.** The application depends on one interface with two
+operations, structured generation and a chat reply that may call tools. The provider runs
+its own tool loop and calls back into the application for each tool call, because the
+loop has to carry provider-specific state between turns (Claude's thinking blocks must be
+sent back unchanged). `AnthropicTutorModel` uses the official Anthropic Java SDK;
+`DisabledTutorModel` is used when no provider is set. Adding a provider means one new
+class and one case in `AiConfig`.
+
+**Model settings.** The default model is `claude-opus-5-5`. Thinking is adaptive (that
+model does not allow turning it off) and depth is set by `LLM_EFFORT`. Requests opt into
+the provider's server-side refusal fallback, so a request its safety filter declines is
+retried on its recommended fallback model; `LLM_REFUSAL_FALLBACK=false` turns that off for
+models that do not support it. A reply that is refused anyway becomes `422 AI_DECLINED`,
+and a provider failure `503 AI_UNAVAILABLE`.
+
+**A failed tutor call stores nothing.** A chat message is saved together with its reply,
+after the model has answered, so a failure leaves the conversation as it was and the
+student can send the message again. Model calls run outside database transactions.
+
+**Chat limits.** A message is at most 4000 characters, a session holds at most 200
+messages, and the model is shown the latest 40. There is no summarising of older
+messages and no per-user spending limit.
 
 **Not included yet, on purpose:** Redis (optional in the brief; add when rate limiting or
 caching needs it), NumPy/SciPy (add with the first operation that needs them), GitHub

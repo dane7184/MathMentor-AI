@@ -3,12 +3,14 @@
 An AI mathematics tutor that teaches students how to solve problems step by step, with
 results computed and verified by a symbolic math engine rather than invented by an LLM.
 
-> **Status: Phase 4 (mathematics engine).** The math engine solves, simplifies, expands,
-> factors, differentiates, integrates and evaluates problems written in LaTeX, and checks
-> each result independently. The backend exposes this as an authenticated API and stores
-> the solutions. The frontend is not connected to it yet: it has no sign-in pages, so the
-> workspace still only writes and previews problems. No tutor, image recognition or
-> practice yet. See [Roadmap](#roadmap).
+> **Status: Phase 5 (AI tutor).** The math engine solves problems written in LaTeX and
+> checks each result independently. The tutor, a language model behind a provider
+> abstraction, explains the engine's steps and chats with students, getting every result
+> from the engine. The backend exposes all of this as an authenticated API. The tutor is
+> off until an API key is configured, and it has not been run against a real model yet.
+> The frontend is not connected: it has no sign-in pages, so the workspace still only
+> writes and previews problems. No image recognition or practice yet. See
+> [Roadmap](#roadmap).
 
 ## Architecture
 
@@ -67,6 +69,11 @@ All configuration comes from `.env` (see [.env.example](.env.example)).
 | `POSTGRES_USER`         | yes      | –                       | postgres, backend           |
 | `POSTGRES_PASSWORD`     | yes      | –                       | postgres, backend           |
 | `JWT_SECRET`            | yes      | –                       | backend (signs access tokens; 32+ characters) |
+| `LLM_PROVIDER`          | no       | `none`                  | backend: `none` (tutor off) or `anthropic` |
+| `LLM_API_KEY`           | with a provider | –                | backend (the provider's API key) |
+| `LLM_MODEL`             | no       | `claude-opus-5-5`       | backend (tutor model)       |
+| `LLM_EFFORT`            | no       | `medium`                | backend (effort per chat reply) |
+| `LLM_REFUSAL_FALLBACK`  | no       | `true`                  | backend (retry declined requests on the provider's fallback model) |
 | `POSTGRES_HOST_PORT`    | no       | `5433`                  | host port for PostgreSQL    |
 | `BACKEND_HOST_PORT`     | no       | `8080`                  | host port for the API       |
 | `MATH_ENGINE_HOST_PORT` | no       | `8000`                  | host port for the engine    |
@@ -77,8 +84,14 @@ All configuration comes from `.env` (see [.env.example](.env.example)).
 | `MATH_ENGINE_COMPUTE_WORKERS` | no   | `2`                     | math engine (computations in parallel) |
 | `MATH_ENGINE_COMPUTE_MEMORY_LIMIT_MB` | no | `1024`          | math engine (memory cap per computation) |
 
-Variables for the LLM provider and file storage are listed in `.env.example` as reserved;
+Variables for the vision model and file storage are listed in `.env.example` as reserved;
 nothing reads them yet.
+
+### Switching the tutor on
+
+Set `LLM_PROVIDER=anthropic` and `LLM_API_KEY=<your key>` in `.env`, then
+`docker compose up -d backend`. Each explanation and each chat reply is a paid API call,
+and the API has no rate limiting yet, so do not expose it publicly with the tutor on.
 
 ## Running tests
 
@@ -105,7 +118,7 @@ Running each service without Docker is covered in
 2. **Frontend foundation** (design system, landing page, dashboard, math workspace) – done
 3. **Backend foundation** (authentication, entities, REST API, migrations) – done
 4. **Mathematics engine** (SymPy operations, verification) – done
-5. AI tutor (provider abstraction, structured solutions, tutor chat)
+5. **AI tutor** (provider abstraction, structured solutions, tutor chat) – done
 6. Image recognition
 7. Learning features (history, practice, formula assistant, graphs)
 8. Finalization (tests, CI/CD, production deployment)

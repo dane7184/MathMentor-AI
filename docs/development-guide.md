@@ -81,6 +81,14 @@ npm run dev
   `ApiException`; do not build error responses in controllers.
 - **Backend API tests** extend `ApiIntegrationTest`, which runs the real security filter
   chain against PostgreSQL; `ApiTestClient.newUser()` gives a signed-in user.
+- **The tutor's model** is reached only through the `TutorModel` interface. Tests replace
+  it with `@MockitoBean TutorModel` (see `TutorIntegrationTest`); nothing in the test
+  suite calls a real model or needs an API key. `AnthropicTutorModelTest` runs the real
+  SDK against a local server, which is where to check what a request contains.
+- **Anything the model may need computed** goes through `MathEngineTool`. Do not add
+  prompts that ask the model to calculate.
+- **To try the tutor locally**, set `LLM_PROVIDER=anthropic` and `LLM_API_KEY` in `.env`
+  (or as environment variables for `bootRun`). Calls cost money.
 - **Configuration** is read from environment variables. Add new ones to `.env.example`,
   `docker-compose.yml` and the README table.
 - **Frontend**: Next.js 16 differs from older versions (Cache Components are enabled).
