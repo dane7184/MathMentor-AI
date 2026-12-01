@@ -1,26 +1,164 @@
 @import "tailwindcss";
 
+/* Dark styles follow the data-theme attribute set by the theme script, not the OS alone. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * Design tokens. Components use the semantic names (background, card, primary, ...)
+ * through Tailwind utilities such as bg-card or text-muted-foreground; raw colours
+ * should not appear in component code.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+
+  --background: #faf8f3;
+  --foreground: #1b2430;
+  --card: #ffffff;
+  --card-foreground: #1b2430;
+  --muted: #f1ede4;
+  --muted-foreground: #5a6370;
+  --border: #e3ddd0;
+  --input: #cfc8b8;
+  --ring: #0f6b63;
+
+  --primary: #0f5c56;
+  --primary-foreground: #ffffff;
+  --secondary: #ebe6da;
+  --secondary-foreground: #1b2430;
+  --accent: #f6c453;
+  --accent-foreground: #3b2a00;
+
+  --success: #dcf3e4;
+  --success-foreground: #14532d;
+  --warning: #fdebc0;
+  --warning-foreground: #6b4300;
+  --danger: #fbdcdc;
+  --danger-foreground: #8a1c1c;
+
+  --grid-line: rgb(27 36 48 / 0.05);
+  --radius: 0.75rem;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --background: #0e1416;
+  --foreground: #e7ece9;
+  --card: #151d20;
+  --card-foreground: #e7ece9;
+  --muted: #1c2629;
+  --muted-foreground: #9ba8aa;
+  --border: #27343a;
+  --input: #3a4a51;
+  --ring: #5fd0c0;
+
+  --primary: #5fd0c0;
+  --primary-foreground: #05211e;
+  --secondary: #222e32;
+  --secondary-foreground: #e7ece9;
+  --accent: #f6c453;
+  --accent-foreground: #3b2a00;
+
+  --success: #12301f;
+  --success-foreground: #8fe0ad;
+  --warning: #3a2c08;
+  --warning-foreground: #f6cf7a;
+  --danger: #3b1616;
+  --danger-foreground: #f5a3a3;
+
+  --grid-line: rgb(231 236 233 / 0.05);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
+
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-display: var(--font-fraunces), Georgia, serif;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
+/* Faint graph-paper backdrop used behind hero and workspace surfaces. */
+@utility bg-grid {
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* MathLive editor (a custom element created in features/workspace). */
+math-field {
+  display: block;
+  width: 100%;
+  min-height: 4.5rem;
+  padding: 0.875rem 1rem;
+  font-size: 1.625rem;
   color: var(--foreground);
-  font-family: var(--font-sans), system-ui, sans-serif;
+  background: var(--card);
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+  --caret-color: var(--primary);
+  --selection-background-color: color-mix(in srgb, var(--primary) 25%, transparent);
+  --contains-highlight-background-color: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+
+math-field:focus-within {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+math-field::part(menu-toggle) {
+  display: none;
+}
+
+/* KaTeX output inherits the surrounding text colour and scrolls instead of overflowing. */
+.tex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.25rem;
+}
+
+.tex-display .katex-display {
+  margin: 0;
 }

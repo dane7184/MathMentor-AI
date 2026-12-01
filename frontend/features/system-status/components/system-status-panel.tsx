@@ -1,5 +1,12 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { RefreshCw } from "lucide-react";
+
 import { StatusBadge } from "@/components/status-badge";
-import { fetchSystemStatus } from "@/services/system-status";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { systemStatusQuery } from "@/features/system-status/queries";
 import type { ServiceStatus } from "@/types/system";
 
 const COMPONENT_LABELS: Record<string, string> = {
@@ -9,51 +16,61 @@ const COMPONENT_LABELS: Record<string, string> = {
 
 function StatusRow({ name, status, detail }: { name: string; status: ServiceStatus; detail: string }) {
   return (
-    <li className="flex items-center justify-between gap-4 px-5 py-4">
+    <li className="flex items-center justify-between gap-4 py-3">
       <div className="min-w-0">
-        <p className="font-medium">{name}</p>
-        <p className="truncate text-sm text-zinc-500 dark:text-zinc-400">{detail}</p>
+        <p className="text-sm font-medium">{name}</p>
+        <p className="truncate text-sm text-muted-foreground">{detail}</p>
       </div>
       <StatusBadge status={status} />
     </li>
   );
 }
 
-export async function SystemStatusPanel() {
-  const result = await fetchSystemStatus();
+/** Live health of the backend and the services behind it. */
+export function SystemStatusPanel() {
+  const { data, isPending, isError, isFetching, refetch } = useQuery(systemStatusQuery);
+
+  if (isPending) return <SystemStatusSkeleton />;
 
   return (
-    <ul className="divide-y divide-zinc-200 rounded-xl border border-zinc-200 bg-white shadow-sm dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
-      <StatusRow name="Frontend" status="UP" detail="Next.js is serving this page" />
-      {result.reachable ? (
-        <>
-          <StatusRow
-            name="Backend API"
-            status="UP"
-            detail={`${result.status.application} v${result.status.version}`}
-          />
-          {Object.entries(result.status.components).map(([key, component]) => (
+    <div>
+      <ul className="divide-y">
+        {isError ? (
+          <StatusRow name="Backend API" status="DOWN" detail="The status check could not be completed." />
+        ) : data.reachable ? (
+          <>
             <StatusRow
-              key={key}
-              name={COMPONENT_LABELS[key] ?? key}
-              status={component.status}
-              detail={component.detail}
+              name="Backend API"
+              status="UP"
+              detail={`${data.status.application} v${data.status.version}`}
             />
-          ))}
-        </>
-      ) : (
-        <StatusRow name="Backend API" status="DOWN" detail={result.message} />
-      )}
-    </ul>
+            {Object.entries(data.status.components).map(([key, component]) => (
+              <StatusRow
+                key={key}
+                name={COMPONENT_LABELS[key] ?? key}
+                status={component.status}
+                detail={component.detail}
+              />
+            ))}
+          </>
+        ) : (
+          <StatusRow name="Backend API" status="DOWN" detail={data.message} />
+        )}
+      </ul>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="mt-2 -ml-3 text-muted-foreground"
+        disabled={isFetching}
+        onClick={() => void refetch()}
+      >
+        <RefreshCw className={isFetching ? "animate-spin" : undefined} aria-hidden="true" />
+        {isFetching ? "Checking…" : "Check again"}
+      </Button>
+    </div>
   );
 }
 
 export function SystemStatusSkeleton() {
-  return (
-    <div
-      role="status"
-      aria-label="Checking services"
-      className="h-72 animate-pulse rounded-xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900"
-    />
-  );
+  return <Skeleton aria-label="Checking services" className="h-52" />;
 }

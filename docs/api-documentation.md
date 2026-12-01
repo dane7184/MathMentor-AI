@@ -43,6 +43,23 @@ Component `status` is `UP` or `DOWN`.
 
 Spring Boot health endpoint, used by the container health check.
 
+## Frontend (`http://localhost:3000`)
+
+### `GET /api/system-status`
+
+Same-origin endpoint for the browser; the Next.js server calls the backend's
+`/api/v1/system/status`. Always HTTP 200, never cached.
+
+```json
+{ "reachable": true, "status": { "application": "mathmentor-backend", "version": "0.1.0", "status": "UP", "components": { } } }
+```
+
+When the backend cannot be reached or answers unexpectedly:
+
+```json
+{ "reachable": false, "message": "Backend is unreachable." }
+```
+
 ## Math engine (`http://localhost:8000`, internal)
 
 Called only by the backend. Interactive docs: `/docs`.

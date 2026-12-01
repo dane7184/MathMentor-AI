@@ -66,7 +66,7 @@ npm run dev
 | ----------- | ----------------------------------------- | ---------------------------------------- |
 | Backend     | `./gradlew test`                          | Integration test starts PostgreSQL in Docker |
 | Math engine | `.venv/Scripts/python -m pytest`          |                                          |
-| Frontend    | `npm run lint` and `npm run build`        | No unit tests yet (added with Phase 2)   |
+| Frontend    | `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` | Vitest + Testing Library, jsdom |
 
 ## Conventions
 
@@ -78,6 +78,13 @@ npm run dev
 - **Frontend**: Next.js 16 differs from older versions (Cache Components are enabled).
   Check the bundled docs in `frontend/node_modules/next/dist/docs/` before using an API.
   Code is organised by feature under `features/<name>/`; shared pieces go in
-  `components/`, `services/`, `lib/` and `types/`.
+  `components/`, `services/`, `lib/` and `types/`. Design-system primitives live in
+  `components/ui/`. Style with the token utilities (`bg-card`, `text-muted-foreground`),
+  not raw colours; tokens are defined in `app/globals.css`.
+- **Frontend tests** sit next to the file they test as `*.test.ts(x)`. jsdom cannot run
+  MathLive or compute styles for KaTeX markup, so component tests replace `MathField`
+  (and `Tex` where accessible names are queried) with simple stand-ins.
+- **Browser requests** go to a route handler under `frontend/app/api/`, which calls the
+  backend on the server. Do not expose the backend URL to browser code.
 - **Math engine**: routers in `app/api/routes`, calculation code in `app/services`,
   request/response models in `app/schemas`. Never `eval()` user input.

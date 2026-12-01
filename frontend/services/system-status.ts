@@ -4,11 +4,7 @@ import { connection } from "next/server";
 
 import { getBackendUrl } from "@/lib/env";
 import type { ApiResponse } from "@/types/api";
-import type { SystemStatus } from "@/types/system";
-
-export type SystemStatusResult =
-  | { reachable: true; status: SystemStatus }
-  | { reachable: false; message: string };
+import type { SystemStatus, SystemStatusResult } from "@/types/system";
 
 const REQUEST_TIMEOUT_MS = 5000;
 
