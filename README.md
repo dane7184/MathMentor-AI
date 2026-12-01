@@ -3,26 +3,19 @@
 An AI mathematics tutor that teaches students how to solve problems step by step, with
 results computed and verified by a symbolic math engine rather than invented by an LLM.
 
-> **Status: Phase 8 (finalisation).** Tests run in CI on every push, releases publish
-> Docker images, and there is a production setup with TLS and rate limiting
-> ([docs/deployment.md](docs/deployment.md)).
+> **Status: all roadmap phases built, and the web application uses them.** Sign in, write
+> a problem, and solve it step by step with every result checked by the math engine; graph
+> it, practise, and browse your history. Tests run in CI on every push and there is a
+> production setup with TLS and rate limiting ([docs/deployment.md](docs/deployment.md)).
 >
-> What the product does: the math engine solves problems written in LaTeX, checks each
-> result independently, generates practice questions, marks answers and samples functions
-> for graphs. A language model explains the engine's steps, chats
-> with students and reads photos of problems. The backend exposes all of this as an
-> authenticated API. Everything that needs the model is off until an API key is
-> configured, and none of that has been run against a real model yet.
->
-> **The frontend uses almost none of it.** It has no sign-in pages, so solving, the tutor,
-> photos, practice, history and graphs are reachable only through the API. In the browser
-> you can write and preview problems and look up formulas. See [Roadmap](#roadmap).
+> The tutor (explanations and chat) and photo input are built but switched off until a
+> language-model API key is configured, and have not yet been run against a real model.
 
 ## Architecture
 
 ```
-Browser ──> Next.js frontend (3000)
-                 │  server-side fetch
+Browser ──> Next.js frontend (3000)        keeps the session in httpOnly cookies
+                 │  server-side fetch, with the user's access token
                  v
             Spring Boot REST API (8080) ──> PostgreSQL (5433 on host)
                  │
@@ -59,9 +52,13 @@ Then open:
 | Service        | URL                                         | Notes                               |
 | -------------- | ------------------------------------------- | ----------------------------------- |
 | Landing page   | http://localhost:3000                       | What the product is                 |
-| Dashboard      | http://localhost:3000/dashboard             | Recent work, live service status    |
-| Workspace      | http://localhost:3000/workspace             | Math editor with live preview       |
+| Sign in        | http://localhost:3000/login · `/register`   | Create an account first             |
+| Workspace      | http://localhost:3000/workspace             | Write, solve step by step, graph    |
+| History        | http://localhost:3000/history               | Your problems and their solutions   |
+| Practice       | http://localhost:3000/practice              | Generated questions, progress       |
+| Tutor          | http://localhost:3000/tutor                 | Chat (needs a language model)       |
 | Formulas       | http://localhost:3000/formulas              | Searchable formula reference        |
+| Dashboard      | http://localhost:3000/dashboard             | Recent work, live service status    |
 | Backend status | http://localhost:8080/api/v1/system/status  | Probes PostgreSQL and math engine   |
 | Backend health | http://localhost:8080/actuator/health       | Used by the container health check  |
 | Math engine    | http://localhost:8000/health                | Loopback only; docs at `/docs`      |
@@ -144,10 +141,9 @@ Running each service without Docker is covered in
 4. **Mathematics engine** (SymPy operations, verification) – done
 5. **AI tutor** (provider abstraction, structured solutions, tutor chat) – done
 6. **Image recognition** – done
-7. **Learning features** (history, practice, formula assistant, graphs) – done in the API;
-   in the browser only the formula reference
+7. **Learning features** (history, practice, formula assistant, graphs) – done
 8. **Finalization** (tests, CI/CD, production deployment) – done
 
-Not on the roadmap and not built: sign-in pages and the screens that would let the web
-application use solving, the tutor, photos, practice and graphs. See "Known limits" in
-[docs/deployment.md](docs/deployment.md).
+After the roadmap, the web application was connected to the API: sign-in, solving,
+graphs, history, practice, tutor chat and photo input. What is still missing is listed
+under "Known limits" in [docs/deployment.md](docs/deployment.md).

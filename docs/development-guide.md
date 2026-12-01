@@ -113,8 +113,17 @@ npm run dev
 - **Frontend tests** sit next to the file they test as `*.test.ts(x)`. jsdom cannot run
   MathLive or compute styles for KaTeX markup, so component tests replace `MathField`
   (and `Tex` where accessible names are queried) with simple stand-ins.
-- **Browser requests** go to a route handler under `frontend/app/api/`, which calls the
-  backend on the server. Do not expose the backend URL to browser code.
+- **Browser requests** go through `api()` in `frontend/lib/api.ts`, which calls
+  `/api/backend/...` on the Next.js server; that attaches the user's token and calls the
+  backend. Do not expose the backend URL or a token to browser code, and do not fetch
+  user data in Server Components: they cannot update the session cookies when a token is
+  refreshed.
+- **A screen that needs an account** wraps its content in `<SignedIn reason="...">`, which
+  shows a sign-in prompt to anyone else. Pass it elements, not a function: pages are
+  Server Components and cannot hand functions to Client Components.
+- **Checking the web application end to end** needs a browser. There is no browser test
+  in the repository; after a change to a screen, run through it by hand against
+  `docker compose up`.
 - **Math engine**: routers in `app/api/routes`, calculation code in `app/services`,
   request/response models in `app/schemas`. Never `eval()` user input.
 - **Adding an engine operation**: write a handler in `services/operations.py`, register it

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { AppNav } from "@/components/app-nav";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { AccountMenu } from "@/features/auth/components/account-menu";
 
 /** Shell for the app pages (dashboard, workspace): sidebar on desktop, top bar on mobile. */
 export default function AppLayout({ children }: LayoutProps<"/">) {
@@ -17,6 +18,12 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={<div className="h-9" />}>
           <AppNav />
         </Suspense>
+        {/* Who is signed in is only known at request time. */}
+        <div className="lg:mt-auto">
+          <Suspense fallback={<div className="h-9" />}>
+            <AccountMenu />
+          </Suspense>
+        </div>
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-8 lg:py-10">{children}</main>
     </div>

@@ -42,7 +42,7 @@ const PRINCIPLES: { icon: LucideIcon; title: string; body: string }[] = [
   },
 ];
 
-const FEATURES: { icon: LucideIcon; title: string; body: string; available: boolean }[] = [
+const FEATURES: { icon: LucideIcon; title: string; body: string; available: boolean; note?: string }[] = [
   {
     icon: PenLine,
     title: "Math workspace",
@@ -58,26 +58,28 @@ const FEATURES: { icon: LucideIcon; title: string; body: string; available: bool
   {
     icon: ListOrdered,
     title: "Step-by-step solutions",
-    body: "See every step from the problem to the answer, with the reason for each one.",
-    available: false,
+    body: "See every step from the problem to the answer, each one checked by the math engine.",
+    available: true,
   },
   {
     icon: MessagesSquare,
     title: "Tutor chat",
     body: "Ask why a step works, or ask for a hint when you want to try the next step yourself.",
     available: false,
+    note: "Needs a language model",
   },
   {
     icon: Camera,
     title: "Photo input",
     body: "Take a picture of a handwritten or printed problem instead of typing it.",
     available: false,
+    note: "Needs a language model",
   },
   {
     icon: Dumbbell,
     title: "Practice",
-    body: "Work through problems matched to the topics you are learning and see where you improve.",
-    available: false,
+    body: "Work through generated questions on six topics and see where you improve.",
+    available: true,
   },
 ];
 
@@ -108,7 +110,8 @@ export default function LandingPage() {
               </Button>
             </div>
             <p className="text-sm text-muted-foreground">
-              You can write and preview problems today. Solving and the tutor are being built.
+              Solving, practice and graphs work today. The tutor and photo input need a language
+              model to be switched on.
             </p>
           </div>
 
@@ -182,18 +185,18 @@ export default function LandingPage() {
               What you can do, and what is coming
             </h2>
             <p className="text-muted-foreground">
-              The product is being built in the open. Each feature is marked with where it stands.
+              Each feature is marked with where it stands.
             </p>
           </div>
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map(({ icon: Icon, title, body, available }) => (
+            {FEATURES.map(({ icon: Icon, title, body, available, note }) => (
               <li key={title}>
                 <Card className="h-full">
                   <CardContent className="space-y-3">
                     <div className="flex items-center justify-between gap-3">
                       <Icon className="size-5 text-primary" aria-hidden="true" />
                       <Badge variant={available ? "success" : "outline"}>
-                        {available ? "Available now" : "Planned"}
+                        {available ? "Available now" : (note ?? "Planned")}
                       </Badge>
                     </div>
                     <h3 className="font-semibold">{title}</h3>
@@ -206,7 +209,7 @@ export default function LandingPage() {
           <div className="flex flex-col items-start gap-4 rounded-xl bg-primary p-8 text-primary-foreground sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
               <h2 className="font-display text-2xl font-semibold">Start with the workspace</h2>
-              <p className="opacity-90">Write a problem and see it typeset as you type.</p>
+              <p className="opacity-90">Write a problem and solve it step by step.</p>
             </div>
             <Button asChild size="lg" variant="secondary">
               <Link href="/workspace">

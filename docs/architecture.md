@@ -17,7 +17,7 @@ Spring Boot REST API ──── PostgreSQL
 
 | Component    | Responsibility                                                              |
 | ------------ | --------------------------------------------------------------------------- |
-| Frontend     | UI only. Talks to the backend; never to the math engine, database or LLM.   |
+| Frontend     | UI, and the browser's session. Its server holds the user's tokens and calls the backend; it never talks to the math engine, database or LLM. |
 | Backend      | The single entry point: auth, business logic, persistence, orchestration.   |
 | Math engine  | Symbolic calculation and verification. Stateless. Called only by the backend.|
 | PostgreSQL   | System of record. Schema owned by Flyway migrations in the backend.         |
@@ -63,8 +63,9 @@ The backend has accounts, authentication and the first resource API. See
 - **One error format**: every failure, including security failures and unknown paths, is
   returned in the `ApiResponse` envelope with a stable `error.code`.
 
-The frontend does not call any of this yet. Saved expressions still live in the browser;
-moving them to `/api/v1/problems` needs sign-in pages, which are not built.
+The web application uses all of it; see "The web application and the API" below. The
+workspace's "Save" list is separate: it still lives in the browser, for visitors without
+an account.
 
 ## What exists after Phase 4
 
@@ -87,8 +88,7 @@ POST /api/v1/problems/{id}/solutions  { "operation": "SOLVE" }
   checked. See the decision below.
 - **Steps**: linear and quadratic equations get worked steps, each checked. Every other
   problem gets a single step: the result.
-- **Not connected to the frontend.** The solutions API needs a signed-in user and the
-  frontend has no sign-in yet.
+- **In the web application** this is the workspace's "Work it out" panel.
 
 ## What exists after Phase 5
 
@@ -106,7 +106,7 @@ The tutor: a language model that explains and converses, and never computes.
   Claude integration is tested against a local server that plays the Messages API, which
   checks the requests sent and how each kind of reply is handled, but not how well the
   model tutors. Expect to tune the prompts once it runs for real.
-- **Not connected to the frontend**, for the same reason as solving: no sign-in pages.
+- **In the web application**: "Explain the steps" on a solution, and the Tutor section.
 
 ## What exists after Phase 6
 
@@ -127,7 +127,8 @@ POST /api/v1/problems  { inputLatex, imageId }   → a problem with source IMAGE
   and nothing is stored.
 - **Not run against a real model yet**, like the tutor: tested against a local stand-in
   for the API. How accurately it reads handwriting is unknown.
-- **Not connected to the frontend.**
+- **In the web application**: "Use a photo" in the workspace, which puts the reading
+  into the editor for the student to check.
 
 ## What exists after Phase 7
 
@@ -142,8 +143,56 @@ POST /api/v1/problems  { inputLatex, imageId }   → a problem with source IMAGE
 - **History** has no new code: it is the existing lists of problems, their solutions,
   tutor sessions and practice sets.
 
-Of these, only the formula reference is usable in the browser. The rest waits for the
-frontend to gain sign-in.
+All of these have screens in the web application.
+
+## The web application and the API
+
+The browser never calls the backend and never holds a token.
+
+```
+Browser ── same-origin request, session cookies ──> Next.js server
+                                                      /api/auth/login, /register, /logout
+                                                      /api/backend/<path>  ──> backend /api/v1/<path>
+                                                        + Authorization: Bearer <access token>
+```
+
+- **Session.** On sign-in the Next.js server receives the backend's access and refresh
+  tokens and stores them in two httpOnly, SameSite=Lax cookies (Secure when served over
+  HTTPS). The browser gets the user's profile and nothing else. Page JavaScript cannot
+  read the tokens, so a script-injection bug cannot steal them.
+- **Proxy.** `/api/backend/[...path]` forwards any request to the backend with the access
+  token attached, and relays the answer. The backend's `/auth/*` paths are not reachable
+  through it; signing in and out go through `/api/auth/*`, which keep tokens out of
+  responses.
+- **Refresh.** When the access token has expired, the server exchanges the refresh token
+  before making the call and sets the new cookies on the same response. A refresh token
+  works once and the backend ends every session if one is used twice, so requests that
+  arrive together with the same refresh token share one exchange (`lib/server/session.ts`).
+  That sharing is in the memory of one Next.js process: a second frontend instance would
+  need a shared store or sticky sessions.
+- **Cross-site requests.** Because the session is a cookie, every request that changes
+  something is checked to come from this site (the `Origin` header must match the host),
+  on top of SameSite.
+- **Rate limiting.** The server passes the browser's address on in `X-Forwarded-For`, so
+  the backend's per-address limit on sign-in applies to the real client. That only takes
+  effect where the backend trusts forwarded headers, which is the production setup. In
+  the development Compose file it does not, so there every browser shares one allowance.
+- **Data on screen** is fetched in the browser with TanStack Query through the proxy.
+  Pages are static shells; a page that needs an account shows a sign-in prompt instead of
+  redirecting, and the workspace and formula reference work without one.
+
+Frontend features and the API they use:
+
+| Screen            | Uses                                                                    |
+| ----------------- | ----------------------------------------------------------------------- |
+| Workspace         | `POST /problems`, `POST /problems/{id}/solutions`, `.../explanation`, `POST /graphs/plot`, `POST /images` |
+| History           | `GET /problems`, `GET /problems/{id}`, `.../solutions`, `DELETE /problems/{id}` |
+| Practice          | `/practice/options`, `/practice/sets`, `.../attempts`, `/practice/progress` |
+| Tutor             | `/tutor/sessions`, `.../messages`                                        |
+
+Graphs are drawn as SVG from the engine's sampled points (`features/graphs`); nothing is
+evaluated in the browser. The tutor's replies are rendered as text with LaTeX between
+`\(` `\)` and `\[` `\]` typeset, never as HTML.
 
 ## Math engine layout
 
@@ -249,10 +298,11 @@ token works once; using it returns a new pair. If a used token is presented agai
 been copied, so all of that user's refresh tokens are revoked. Only SHA-256 hashes of
 refresh tokens are stored, and passwords are hashed with bcrypt.
 
-**Tokens are returned in the response body, not set as cookies.** The planned consumer is
-the Next.js server, which will keep them in an httpOnly cookie of its own and attach the
-access token when it calls the backend, so tokens never reach browser JavaScript. With no
-cookies involved, CSRF protection is switched off in the backend.
+**Tokens are returned in the response body, not set as cookies.** The consumer is the
+Next.js server, which keeps them in httpOnly cookies of its own and attaches the access
+token when it calls the backend, so tokens never reach browser JavaScript. The backend
+itself sees no cookies, so CSRF protection is switched off there; the Next.js server,
+which does use cookies, checks the origin of requests.
 
 **Deny by default.** Every endpoint needs a valid access token unless it is listed in
 `SecurityConfig.PUBLIC_ENDPOINTS` (auth, system status, health).

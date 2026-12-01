@@ -8,7 +8,7 @@ import {
 
 export const metadata: Metadata = {
   title: "Workspace",
-  description: "Write and preview a mathematics problem.",
+  description: "Write a mathematics problem and solve it step by step.",
 };
 
 export default function WorkspacePage() {
@@ -17,7 +17,7 @@ export default function WorkspacePage() {
       <header className="space-y-2">
         <h1 className="font-display text-3xl font-semibold tracking-tight">Workspace</h1>
         <p className="text-muted-foreground">
-          Write a problem with the math editor and check that it reads the way you mean it.
+          Write a problem, check that it reads the way you mean it, then solve it step by step.
         </p>
       </header>
       {/* The workspace reads ?expr= from the URL, which is only known at request time. */}

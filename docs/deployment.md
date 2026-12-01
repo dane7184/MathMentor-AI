@@ -65,7 +65,9 @@ To build the images on the server instead of pulling them, use `build` in place 
 ### What is exposed
 
 Only the proxy publishes ports. It serves the web application, and passes `/api/v1/*` to
-the backend. PostgreSQL, the math engine, and the backend's health endpoint are reachable
+the backend for API clients. The web application itself does not use that route: its
+pages call its own server under `/api/auth` and `/api/backend`, which calls the backend
+inside the Docker network. PostgreSQL, the math engine, and the backend's health endpoint are reachable
 only inside the Docker network.
 
 ## Updating
@@ -144,14 +146,15 @@ budget. Set a spending limit with the model provider.
 
 Read these before putting real users on it.
 
-- **The web application does not use the API.** It has no sign-in pages. In the browser
-  people can write and preview problems and look up formulas; solving, the tutor, photos,
-  practice and graphs are reachable only through the API. This is the largest gap.
 - **The tutor and photo reading have never run against a real model.** They are tested
-  against a stand-in for the provider's API.
-- **One instance of everything.** Rate-limit counters are in the backend's memory, so a
-  restart resets them and a second backend instance would count separately. Scaling out
-  needs a shared counter store first.
+  against a stand-in for the provider's API, and their screens only as far as "not
+  switched on". Try them yourself before offering them to anyone.
+- **One instance of everything.** Rate-limit counters are in the backend's memory, and the
+  sharing of token refreshes is in the frontend's, so a second instance of either would
+  need a shared store first.
+- **No automated browser tests.** The web application was checked end to end in a real
+  browser by hand-run script when it was connected, but nothing in CI drives a browser;
+  CI covers the API and the frontend's unit tests.
 - **No e-mail.** There is no address verification and no password reset. A user who
   forgets their password cannot recover the account.
 - **No account deletion**, and deleting a user in the database leaves their uploaded image

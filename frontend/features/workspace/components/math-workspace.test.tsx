@@ -1,6 +1,8 @@
-import { render, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render as renderBare, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReactElement } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   getRecentExpressions,
@@ -12,9 +14,46 @@ import { MathWorkspace } from "./math-workspace";
 
 let searchParams = new URLSearchParams();
 
+const push = vi.fn();
+
 vi.mock("next/navigation", () => ({
   useSearchParams: () => searchParams,
+  usePathname: () => "/workspace",
+  useRouter: () => ({ push }),
 }));
+
+/** Who the fake server says is signed in; null for nobody. */
+let signedInUser: { id: string; email: string; displayName: string } | null = null;
+/** Requests the page made, other than asking who is signed in. */
+let requests: { method: string; path: string; body: unknown }[] = [];
+
+function envelope(status: number, data: unknown): Response {
+  const body = status < 400 ? { success: true, data } : { success: false, error: data };
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+}
+
+const SOLUTION = {
+  id: "s1",
+  problemId: "p1",
+  operation: "SOLVE",
+  status: "COMPLETED",
+  inputLatex: "2 x + 5 = 15",
+  variable: "x",
+  resultLatex: "x = 5",
+  verified: true,
+  verification: "The solution satisfies the original equation when substituted back in.",
+  steps: [
+    { number: 1, description: "Subtract 5 from both sides.", expressionLatex: "2 x = 10", explanation: null, verified: true },
+    { number: 2, description: "Divide both sides by 2.", expressionLatex: "x = 5", explanation: null, verified: true },
+  ],
+  concepts: [],
+  createdAt: "2026-12-01T00:00:00Z",
+};
+
+function render(ui: ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  return renderBare(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
 
 // jsdom cannot compute styles for KaTeX's MathML, which accessible-name queries need, so
 // buttons show the LaTeX source here. The preview still renders through real KaTeX.
@@ -39,6 +78,30 @@ beforeEach(() => {
   searchParams = new URLSearchParams();
   window.localStorage.clear();
   resetRecentExpressionsCache();
+  signedInUser = null;
+  requests = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const path = String(url).replace("/api/backend", "");
+      if (path === "/users/me") {
+        return signedInUser ? envelope(200, signedInUser) : envelope(401, { code: "UNAUTHORIZED", message: "x" });
+      }
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) : null;
+      requests.push({ method: init?.method ?? "GET", path, body });
+      if (path === "/problems") return envelope(201, { id: "p1", inputLatex: body.inputLatex });
+      if (path === "/problems/p1/solutions") {
+        return body.operation === "FACTOR"
+          ? envelope(422, { code: "NOT_AN_EXPRESSION", message: "Only an expression can be factored." })
+          : envelope(201, SOLUTION);
+      }
+      return envelope(404, { code: "NOT_FOUND", message: "Not Found." });
+    }),
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe("MathWorkspace", () => {
@@ -118,12 +181,44 @@ describe("MathWorkspace", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
-  it("says that solving is not available yet", () => {
+  it("asks a visitor who is not signed in to sign in before solving", async () => {
     render(<MathWorkspace />);
 
-    const heading = screen.getByRole("heading", { name: "Step-by-step solution" });
-    const card = heading.closest("div.rounded-xl");
-    expect(card).not.toBeNull();
-    expect(within(card as HTMLElement).getByText("Not available yet")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Sign in to continue" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login?next=%2Fworkspace");
+    expect(screen.queryByRole("button", { name: "Solve" })).not.toBeInTheDocument();
+  });
+
+  it("saves the problem and shows the engine's steps and verified answer", async () => {
+    signedInUser = { id: "u1", email: "ada@example.com", displayName: "Ada" };
+    render(<MathWorkspace />);
+    const solve = await screen.findByRole("button", { name: "Solve" });
+    expect(solve).toBeDisabled();
+
+    await userEvent.type(screen.getByLabelText("Math problem"), "2x+5=15");
+    await userEvent.click(solve);
+
+    expect(await screen.findByText("Subtract 5 from both sides.")).toBeInTheDocument();
+    expect(screen.getByText("Divide both sides by 2.")).toBeInTheDocument();
+    expect(screen.getByText("Verified")).toBeInTheDocument();
+    expect(screen.getByText("The solution satisfies the original equation when substituted back in.")).toBeInTheDocument();
+    expect(requests).toEqual([
+      { method: "POST", path: "/problems", body: { inputLatex: "2x+5=15" } },
+      { method: "POST", path: "/problems/p1/solutions", body: { operation: "SOLVE" } },
+    ]);
+  });
+
+  it("saves a problem once however many operations are run on it, and shows why one failed", async () => {
+    signedInUser = { id: "u1", email: "ada@example.com", displayName: "Ada" };
+    render(<MathWorkspace />);
+    await userEvent.type(screen.getByLabelText("Math problem"), "2x+5=15");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Solve" }));
+    await screen.findByText("Verified");
+    await userEvent.click(screen.getByRole("button", { name: "Factor" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Only an expression can be factored.");
+    await waitFor(() => expect(requests.filter((request) => request.path === "/problems")).toHaveLength(1));
+    expect(requests.map((request) => request.body)).toContainEqual({ operation: "FACTOR" });
   });
 });

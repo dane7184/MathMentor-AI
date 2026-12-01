@@ -1,14 +1,15 @@
 "use client";
 
-import { Bookmark, Check, Copy, ListOrdered, X } from "lucide-react";
+import { Bookmark, Check, Copy, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 
 import { Tex } from "@/components/tex";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PhotoInput } from "@/features/solving/components/photo-input";
+import { SolvePanel } from "@/features/solving/components/solve-panel";
 import { EXAMPLE_PROBLEMS, SYMBOL_SHORTCUTS } from "@/features/workspace/data";
 import { saveRecentExpression } from "@/lib/recent-expressions";
 import { renderTex } from "@/lib/tex";
@@ -25,13 +26,15 @@ const NOTICE_TEXT: Record<Exclude<Notice, null>, string> = {
 };
 
 /**
- * Where a student writes a problem. Today it can enter, preview, copy and save
- * expressions; solving is switched on once the math engine exposes operations.
+ * Where a student writes a problem, checks how it reads, and has the math engine work on
+ * it. Writing and previewing need no account; solving does.
  */
 export function MathWorkspace() {
   const searchParams = useSearchParams();
   const [latex, setLatex] = useState(() => searchParams.get("expr") ?? "");
   const [notice, setNotice] = useState<Notice>(null);
+  // Set while the problem in the editor came from an uploaded photo.
+  const [imageId, setImageId] = useState<string | null>(null);
   const fieldRef = useRef<MathFieldHandle>(null);
 
   const isEmpty = latex.trim() === "";
@@ -85,8 +88,15 @@ export function MathWorkspace() {
               ))}
             </div>
 
+            <PhotoInput
+              onRecognized={(recognized, id) => {
+                update(recognized);
+                setImageId(id);
+              }}
+            />
+
             <div className="flex flex-wrap items-center gap-2 border-t pt-4">
-              <Button disabled={isEmpty} onClick={save}>
+              <Button variant="outline" disabled={isEmpty} onClick={save}>
                 <Bookmark aria-hidden="true" />
                 Save
               </Button>
@@ -99,7 +109,10 @@ export function MathWorkspace() {
                 disabled={isEmpty}
                 onClick={() => {
                   update("");
-                  fieldRef.current?.focus();
+                  setImageId(null);
+                  // After this render the button is disabled and would drop focus on the
+                  // floor; move it to the editor once that has happened.
+                  requestAnimationFrame(() => fieldRef.current?.focus());
                 }}
               >
                 <X aria-hidden="true" />
@@ -152,17 +165,13 @@ export function MathWorkspace() {
 
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between gap-3">
-              <CardTitle as="h2">Step-by-step solution</CardTitle>
-              <Badge variant="outline">Not available yet</Badge>
-            </div>
+            <CardTitle as="h2">Work it out</CardTitle>
+            <CardDescription>
+              Each result is computed by the math engine and then checked by a different method.
+            </CardDescription>
           </CardHeader>
-          <CardContent className="flex items-start gap-3 text-sm text-muted-foreground">
-            <ListOrdered className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-            <p>
-              Solving is not connected yet. When it is, the steps will appear here, each one
-              computed and checked by the math engine before it is explained.
-            </p>
+          <CardContent>
+            <SolvePanel latex={latex} imageId={imageId} />
           </CardContent>
         </Card>
       </div>
@@ -179,7 +188,10 @@ export function MathWorkspace() {
                   <button
                     type="button"
                     className="block w-full rounded-lg px-3 py-2 text-left hover:bg-muted"
-                    onClick={() => update(example.latex)}
+                    onClick={() => {
+                      update(example.latex);
+                      setImageId(null);
+                    }}
                   >
                     <span className="block text-xs text-muted-foreground">{example.topic}</span>
                     <Tex latex={example.latex} />

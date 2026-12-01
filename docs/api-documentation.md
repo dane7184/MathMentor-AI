@@ -471,6 +471,28 @@ Spring Boot health endpoint, used by the container health check.
 
 ## Frontend (`http://localhost:3000`)
 
+These are the web application's own endpoints, used by its pages. They authenticate with
+the session cookies, not a bearer token, and requests that change something must come
+from the site itself (`403 FORBIDDEN` otherwise). API clients should call the backend
+directly.
+
+### `POST /api/auth/login` · `POST /api/auth/register`
+
+Same request bodies as the backend's endpoints. On success the tokens are stored in
+httpOnly cookies and the response's `data` is the user only. Failures are the backend's,
+unchanged.
+
+### `POST /api/auth/logout`
+
+Revokes the refresh token and removes the cookies. `204`.
+
+### `/api/backend/<path>`
+
+Any method. Forwarded to the backend's `/api/v1/<path>` with the signed-in user's access
+token, refreshing it first if it has expired; the backend's response is returned as is.
+`<path>` cannot start with `auth`. If the backend cannot be reached the answer is
+`503 BACKEND_UNAVAILABLE`.
+
 ### `GET /api/system-status`
 
 Same-origin endpoint for the browser; the Next.js server calls the backend's
