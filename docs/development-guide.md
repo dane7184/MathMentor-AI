@@ -1,0 +1,83 @@
+# Development guide
+
+## Prerequisites
+
+| Tool           | Version                | Needed for                                   |
+| -------------- | ---------------------- | -------------------------------------------- |
+| Docker Desktop | recent, Compose v2     | Running the stack; backend integration tests |
+| Node.js        | 20.9+ (24 used)        | Frontend                                     |
+| JDK            | 17 or newer            | Running Gradle (it fetches JDK 21 itself)    |
+| Python         | 3.10+ (3.12 in Docker) | Math engine                                  |
+
+## Run everything with Docker
+
+```bash
+cp .env.example .env      # set POSTGRES_PASSWORD
+docker compose up --build -d
+docker compose ps
+docker compose logs -f backend
+docker compose down       # add -v to delete the database volume
+```
+
+## Run services individually
+
+Start only the database in Docker, then run the apps on the host for fast reloads.
+
+```bash
+docker compose up -d postgres
+```
+
+**Math engine** (http://localhost:8000, API docs at `/docs`):
+
+```bash
+cd math-engine
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements-dev.txt
+.venv/Scripts/python -m uvicorn app.main:app --reload --port 8000
+```
+
+On Linux/macOS use `.venv/bin/python`.
+
+**Backend** (http://localhost:8080). It defaults to the database at `localhost:5433` and
+the math engine at `localhost:8000`; only the password must be supplied:
+
+```powershell
+cd backend
+$env:DATABASE_PASSWORD = "<POSTGRES_PASSWORD from .env>"
+.\gradlew.bat bootRun
+```
+
+```bash
+cd backend && DATABASE_PASSWORD=<POSTGRES_PASSWORD from .env> ./gradlew bootRun
+```
+
+**Frontend** (http://localhost:3000). Defaults to the backend at `http://localhost:8080`;
+override with `BACKEND_INTERNAL_URL`:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+## Tests
+
+| App         | Command                                   | Notes                                    |
+| ----------- | ----------------------------------------- | ---------------------------------------- |
+| Backend     | `./gradlew test`                          | Integration test starts PostgreSQL in Docker |
+| Math engine | `.venv/Scripts/python -m pytest`          |                                          |
+| Frontend    | `npm run lint` and `npm run build`        | No unit tests yet (added with Phase 2)   |
+
+## Conventions
+
+- **Database changes** go in a new Flyway file,
+  `backend/src/main/resources/db/migration/V<n>__<description>.sql`. Never edit a
+  migration that has been applied.
+- **Configuration** is read from environment variables. Add new ones to `.env.example`,
+  `docker-compose.yml` and the README table.
+- **Frontend**: Next.js 16 differs from older versions (Cache Components are enabled).
+  Check the bundled docs in `frontend/node_modules/next/dist/docs/` before using an API.
+  Code is organised by feature under `features/<name>/`; shared pieces go in
+  `components/`, `services/`, `lib/` and `types/`.
+- **Math engine**: routers in `app/api/routes`, calculation code in `app/services`,
+  request/response models in `app/schemas`. Never `eval()` user input.

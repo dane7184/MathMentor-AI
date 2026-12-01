@@ -1,0 +1,7 @@
+* text=auto
+
+# Shell scripts run inside Linux containers and must keep LF endings on Windows checkouts.
+*.sh text eol=lf
+gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary

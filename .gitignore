@@ -1,0 +1,19 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+
+# Python (math-engine)
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Per-app build output is ignored by frontend/.gitignore and backend/.gitignore
