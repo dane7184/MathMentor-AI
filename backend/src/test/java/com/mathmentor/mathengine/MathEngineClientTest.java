@@ -184,4 +184,46 @@ class MathEngineClientTest {
 		assertThatThrownBy(() -> client().inspect("x")).isInstanceOf(MathEngineUnavailableException.class);
 	}
 
+	@Test
+	void generatesPracticeChecksAnAnswerAndPlots() {
+		this.responseBody = """
+				{"topic": "linear_equations", "difficulty": "easy", "questions": [
+				  {"question_latex": "2 x + 5 = 15", "operation": "solve", "variable": "x",
+				   "instruction": "Solve for x.", "answer_latex": "x = 5"}]}""";
+		MathEnginePractice practice = client().generatePractice("linear_equations", "easy", 1);
+		assertThat(this.requestPath.get()).isEqualTo("/v1/practice/generate");
+		assertThat(this.requestBody.get()).contains("\"topic\":\"linear_equations\"").contains("\"count\":1");
+		assertThat(practice.questions()).containsExactly(
+				new MathEnginePractice.Question("2 x + 5 = 15", "solve", "x", "Solve for x.", "x = 5"));
+
+		this.responseBody = """
+				{"correct": false, "expected_latex": "x = 5"}""";
+		MathEngineAnswerCheck check = client().checkAnswer(MathOperation.SOLVE, "2 x + 5 = 15", "4", "x");
+		assertThat(this.requestPath.get()).isEqualTo("/v1/practice/check");
+		assertThat(this.requestBody.get()).contains("\"operation\":\"solve\"")
+			.contains("\"question_latex\":\"2 x + 5 = 15\"")
+			.contains("\"answer_latex\":\"4\"");
+		assertThat(check).isEqualTo(new MathEngineAnswerCheck(false, "x = 5"));
+
+		this.responseBody = """
+				{"input_latex": "\\frac{1}{x}", "variable": "x", "points": [[-1.0, -1.0], [0.0, null], [1.0, 1.0]]}""";
+		MathEnginePlot plot = client().plot("\frac{1}{x}", -1, 1, 3);
+		assertThat(this.requestPath.get()).isEqualTo("/v1/plot");
+		assertThat(this.requestBody.get()).contains("\"x_min\":-1.0").contains("\"x_max\":1.0").contains("\"points\":3");
+		assertThat(plot.points()).hasSize(3);
+		assertThat(plot.points().get(1).get(1)).isNull();
+		assertThat(plot.points().get(2)).containsExactly(1.0, 1.0);
+	}
+
+	@Test
+	void emptyPracticeCheckAndPlotResponsesAreReportedAsUnavailable() {
+		this.responseBody = "{}";
+
+		assertThatThrownBy(() -> client().generatePractice("linear_equations", "easy", 1))
+			.isInstanceOf(MathEngineUnavailableException.class);
+		assertThatThrownBy(() -> client().checkAnswer(MathOperation.SOLVE, "x=1", "1", "x"))
+			.isInstanceOf(MathEngineUnavailableException.class);
+		assertThatThrownBy(() -> client().plot("x", 0, 1, 2)).isInstanceOf(MathEngineUnavailableException.class);
+	}
+
 }

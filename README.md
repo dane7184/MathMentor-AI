@@ -3,13 +3,16 @@
 An AI mathematics tutor that teaches students how to solve problems step by step, with
 results computed and verified by a symbolic math engine rather than invented by an LLM.
 
-> **Status: Phase 6 (image recognition).** The math engine solves problems written in
-> LaTeX and checks each result independently. A language model explains the engine's
-> steps, chats with students, and reads photos of problems into LaTeX. The backend exposes
-> all of this as an authenticated API. Everything that needs the model is off until an API
-> key is configured, and none of it has been run against a real model yet. The frontend
-> is not connected: it has no sign-in pages, so the workspace still only writes and
-> previews problems. No practice yet. See [Roadmap](#roadmap).
+> **Status: Phase 7 (learning features).** The math engine solves problems written in
+> LaTeX, checks each result independently, generates practice questions, marks answers
+> and samples functions for graphs. A language model explains the engine's steps, chats
+> with students and reads photos of problems. The backend exposes all of this as an
+> authenticated API. Everything that needs the model is off until an API key is
+> configured, and none of that has been run against a real model yet.
+>
+> **The frontend uses almost none of it.** It has no sign-in pages, so solving, the tutor,
+> photos, practice, history and graphs are reachable only through the API. In the browser
+> you can write and preview problems and look up formulas. See [Roadmap](#roadmap).
 
 ## Architecture
 
@@ -51,6 +54,7 @@ Then open:
 | Landing page   | http://localhost:3000                       | What the product is                 |
 | Dashboard      | http://localhost:3000/dashboard             | Recent work, live service status    |
 | Workspace      | http://localhost:3000/workspace             | Math editor with live preview       |
+| Formulas       | http://localhost:3000/formulas              | Searchable formula reference        |
 | Backend status | http://localhost:8080/api/v1/system/status  | Probes PostgreSQL and math engine   |
 | Backend health | http://localhost:8080/actuator/health       | Used by the container health check  |
 | Math engine    | http://localhost:8000/health                | Loopback only; docs at `/docs`      |
@@ -122,5 +126,6 @@ Running each service without Docker is covered in
 4. **Mathematics engine** (SymPy operations, verification) – done
 5. **AI tutor** (provider abstraction, structured solutions, tutor chat) – done
 6. **Image recognition** – done
-7. Learning features (history, practice, formula assistant, graphs)
+7. **Learning features** (history, practice, formula assistant, graphs) – done in the API;
+   in the browser only the formula reference
 8. Finalization (tests, CI/CD, production deployment)

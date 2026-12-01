@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  BookOpen,
   Calculator,
   Camera,
   CircleCheck,
@@ -46,6 +47,12 @@ const FEATURES: { icon: LucideIcon; title: string; body: string; available: bool
     icon: PenLine,
     title: "Math workspace",
     body: "Write problems the way you would on paper, with fractions, roots, integrals and a live preview.",
+    available: true,
+  },
+  {
+    icon: BookOpen,
+    title: "Formula reference",
+    body: "Look up the standard formulas of algebra, trigonometry and calculus by name or by task.",
     available: true,
   },
   {

@@ -33,6 +33,8 @@ of field name to message. Use `error.code` in code; `message` is for people.
 | 413  | `FILE_TOO_LARGE` / `CONTENT_TOO_LARGE` | The image is over 5 MB                   |
 | 415  | `UNSUPPORTED_IMAGE_TYPE` | The upload is not a PNG, JPEG, WebP or GIF image       |
 | 503  | `STORAGE_UNAVAILABLE`   | Image storage could not be reached. Retry later         |
+| 409  | `ALREADY_SOLVED`        | The practice question has already been answered correctly |
+| 409  | `NO_ATTEMPTS_LEFT`      | The practice question has had ten answers               |
 | 409  | `CHAT_SESSION_FULL`     | The tutor session has reached 200 messages; start a new one |
 | 422  | `AI_DECLINED`           | The tutor's model declined to answer                    |
 | 503  | `MATH_ENGINE_UNAVAILABLE` | The math engine is unreachable, busy or failed. Retry later |
@@ -336,6 +338,109 @@ so the same message can be sent again. A session takes at most 200 messages
 
 Deletes the session and its messages. `204`.
 
+### `GET /api/v1/practice/options`
+
+The topics (`topic` and a display `label`), the difficulties and the largest set size.
+
+### `POST /api/v1/practice/sets`
+
+Generates a set of practice questions.
+
+```json
+{ "topic": "LINEAR_EQUATIONS", "difficulty": "EASY", "count": 5 }
+```
+
+`topic` is one of `LINEAR_EQUATIONS`, `QUADRATIC_EQUATIONS`, `EXPANDING`, `FACTORING`,
+`DERIVATIVES`, `INTEGRALS`; `difficulty` is `EASY`, `MEDIUM` or `HARD`; `count` is 1–10
+(5 if omitted). `201`:
+
+```json
+{
+  "id": "…", "topic": "LINEAR_EQUATIONS", "topicLabel": "Linear equations", "difficulty": "EASY",
+  "questionCount": 5, "solvedCount": 0, "createdAt": "…",
+  "questions": [
+    { "id": "…", "position": 1, "instruction": "Solve for x.", "questionLatex": "2 x + 8 = 6",
+      "attempts": 0, "solved": false, "answerLatex": null }
+  ]
+}
+```
+
+`answerLatex` stays null until the question is solved or has had three answers.
+
+### `GET /api/v1/practice/sets?page=0&size=20`
+
+The caller's sets, newest first, paged, with `questionCount` and `solvedCount` but
+without `questions`.
+
+### `GET /api/v1/practice/sets/{setId}` · `DELETE /api/v1/practice/sets/{setId}`
+
+One set with its questions and their current state, or delete it (`204`).
+
+### `POST /api/v1/practice/sets/{setId}/questions/{questionId}/attempts`
+
+Answers a question.
+
+```json
+{ "answerLatex": "x = -1" }
+```
+
+`201`:
+
+```json
+{ "correct": false, "attemptNumber": 1, "attemptsLeft": 9, "answerLatex": null }
+```
+
+- Answers are marked by their mathematics: `2.5` and `\frac{5}{2}` are the same; several
+  solutions can be given in any order, separated by commas; `x =` is optional; an
+  antiderivative may omit or include `+ C`. Use `no solution` when there is none.
+- "Expand" needs the expanded form and "factor" a complete factorisation; an expression
+  that is merely equal is marked wrong.
+- An answer that cannot be read as mathematics returns `422` with a math-engine code and
+  does not count as an attempt.
+- `answerLatex` is the correct answer, present once the question is solved or this was at
+  least the third attempt.
+- `409 ALREADY_SOLVED` once solved; `409 NO_ATTEMPTS_LEFT` after ten answers.
+
+### `GET /api/v1/practice/progress`
+
+How the caller is doing, per topic (every topic is listed) and in total.
+
+```json
+{
+  "topics": [ { "topic": "LINEAR_EQUATIONS", "label": "Linear equations",
+                "questions": 5, "attempted": 1, "solved": 1, "solvedFirstTry": 0 } ],
+  "questions": 20, "attempted": 1, "solved": 1, "solvedFirstTry": 0
+}
+```
+
+`questions` counts questions generated, `attempted` those answered at least once,
+`solved` those eventually answered correctly, `solvedFirstTry` those right first time.
+
+### `POST /api/v1/graphs/plot`
+
+Samples a function of one variable so the client can draw it.
+
+```json
+{ "latex": "\\frac{1}{x}", "xMin": -2, "xMax": 2, "points": 5 }
+```
+
+Only `latex` is required; the range defaults to −10…10 and `points` to 300 (2–1000).
+
+```json
+{ "inputLatex": "\\frac{1}{x}", "variable": "x", "xMin": -2.0, "xMax": 2.0,
+  "points": [[-2.0, -0.5], [-1.0, -1.0], [0.0, null], [1.0, 1.0], [2.0, 0.5]] }
+```
+
+`y` is `null` where the function has no real value or is too large to draw; break the line
+there. Equations, expressions in several variables, and unevaluated integrals or
+derivatives return `422` with a math-engine code.
+
+### History
+
+There is no separate history endpoint. A student's history is `GET /api/v1/problems`
+(with each problem's solutions under it), `GET /api/v1/tutor/sessions` and
+`GET /api/v1/practice/sets`.
+
 ### `GET /api/v1/system/status` (public)
 
 Probes each dependency and reports the result. Always HTTP 200; read `data.status`.
@@ -428,6 +533,33 @@ Reads a problem without working on it. `200`:
 
 `kind` is `equation`, `inequality` or `expression`. `operations` lists what makes sense
 for it. `422` and `503` as for `/v1/compute`.
+
+### `POST /v1/practice/generate`
+
+```json
+{ "topic": "linear_equations", "difficulty": "easy", "count": 5, "seed": null }
+```
+
+Returns `questions`, each with `question_latex`, `operation`, `variable`, `instruction`
+and the verified `answer_latex`. The same `seed` gives the same questions.
+
+### `POST /v1/practice/check`
+
+```json
+{ "operation": "solve", "question_latex": "2 x + 5 = 15", "answer_latex": "x = 5", "variable": "x" }
+```
+
+Returns `{ "correct": true, "expected_latex": "x = 5" }`. `422` if the answer cannot be
+read.
+
+### `POST /v1/plot`
+
+```json
+{ "latex": "x^2", "x_min": -10, "x_max": 10, "points": 300 }
+```
+
+Returns `input_latex`, `variable` and `points` as `[x, y]` pairs, with `y` null where the
+function has no real value.
 
 ### Errors
 

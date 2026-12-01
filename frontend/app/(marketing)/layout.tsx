@@ -43,6 +43,9 @@ export default function MarketingLayout({ children }: LayoutProps<"/">) {
             <Link href="/workspace" className="hover:text-foreground">
               Workspace
             </Link>
+            <Link href="/formulas" className="hover:text-foreground">
+              Formulas
+            </Link>
           </nav>
         </div>
       </footer>

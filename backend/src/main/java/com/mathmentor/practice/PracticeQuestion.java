@@ -1,8 +1,11 @@
 package com.mathmentor.practice;
 
 import com.mathmentor.common.CreatedEntity;
+import com.mathmentor.mathengine.MathOperation;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -23,6 +26,18 @@ public class PracticeQuestion extends CreatedEntity {
 	@Column(name = "question_latex", nullable = false)
 	private String questionLatex;
 
+	/** The operation the question asks for; decides how an answer is checked. */
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, updatable = false)
+	private MathOperation operation;
+
+	@Column(nullable = false, updatable = false)
+	private String variable;
+
+	/** What the student is asked to do, as a sentence. */
+	@Column(nullable = false, updatable = false)
+	private String instruction;
+
 	/** The expected answer, computed by the math engine. Never sent to the client before an attempt. */
 	@Column(name = "answer_latex", nullable = false)
 	private String answerLatex;
@@ -30,11 +45,27 @@ public class PracticeQuestion extends CreatedEntity {
 	protected PracticeQuestion() {
 	}
 
-	PracticeQuestion(PracticeSet practiceSet, int position, String questionLatex, String answerLatex) {
+	PracticeQuestion(PracticeSet practiceSet, int position, MathOperation operation, String variable,
+			String instruction, String questionLatex, String answerLatex) {
 		this.practiceSet = practiceSet;
 		this.position = position;
+		this.operation = operation;
+		this.variable = variable;
+		this.instruction = instruction;
 		this.questionLatex = questionLatex;
 		this.answerLatex = answerLatex;
+	}
+
+	public MathOperation getOperation() {
+		return this.operation;
+	}
+
+	public String getVariable() {
+		return this.variable;
+	}
+
+	public String getInstruction() {
+		return this.instruction;
 	}
 
 	public int getPosition() {

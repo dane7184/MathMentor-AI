@@ -73,14 +73,6 @@ def inspect(source: str) -> dict:
     }
 
 
-_TASKS = {"compute": compute, "inspect": inspect}
-
-
-def run_task(task: str, *arguments):
-    """Entry point for worker processes: runs one of the engine's tasks by name."""
-    return _TASKS[task](*arguments)
-
-
 # ---------------------------------------------------------------- helpers
 
 

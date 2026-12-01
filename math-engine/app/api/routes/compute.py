@@ -5,9 +5,21 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 from app.core.config import get_settings
-from app.schemas.compute import ComputeRequest, ComputeResponse, ErrorResponse, InspectRequest, InspectResponse
+from app.schemas.compute import (
+    CheckRequest,
+    CheckResponse,
+    ComputeRequest,
+    ComputeResponse,
+    ErrorResponse,
+    InspectRequest,
+    InspectResponse,
+    PlotRequest,
+    PlotResponse,
+    PracticeRequest,
+    PracticeResponse,
+)
 from app.services.errors import MathInputError
-from app.services.operations import run_task
+from app.services.tasks import run_task
 from app.services.worker import EngineBusyError, WorkerFailedError, WorkerPool
 
 logger = logging.getLogger(__name__)
@@ -54,6 +66,30 @@ def compute_problem(request: ComputeRequest):
 def inspect_problem(request: InspectRequest):
     """Reads a problem without solving it: its kind, its variables, and what can be done with it."""
     return _run("inspect", request.latex)
+
+
+_ERRORS = {
+    422: {"model": ErrorResponse, "description": "The request cannot be carried out; see error.code."},
+    503: {"model": ErrorResponse, "description": "The engine is busy or failed; try again."},
+}
+
+
+@router.post("/practice/generate", response_model=PracticeResponse, responses=_ERRORS)
+def generate_practice(request: PracticeRequest):
+    """Generates practice questions on a topic, each with an answer the engine has verified."""
+    return _run("practice", request.topic, request.difficulty, request.count, request.seed)
+
+
+@router.post("/practice/check", response_model=CheckResponse, responses=_ERRORS)
+def check_practice_answer(request: CheckRequest):
+    """Decides whether an answer to a question is mathematically right."""
+    return _run("check", request.operation, request.question_latex, request.answer_latex, request.variable)
+
+
+@router.post("/plot", response_model=PlotResponse, responses=_ERRORS)
+def plot(request: PlotRequest):
+    """Samples a function of one variable over a range, for drawing its graph."""
+    return _run("plot", request.latex, request.x_min, request.x_max, request.points, request.variable)
 
 
 def _run(task: str, *arguments):

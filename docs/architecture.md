@@ -59,7 +59,7 @@ The backend has accounts, authentication and the first resource API. See
 - **Accounts**: register, sign in, refresh, sign out, read and update the own profile.
 - **Problems**: create, list, read and delete saved problems, private to their owner.
 - **Schema** for solutions, tutor chat and practice. Solutions got their endpoints in
-  Phase 4 and chat in Phase 5; practice has entities and repositories only until Phase 7.
+  Phase 4, chat in Phase 5 and practice in Phase 7.
 - **One error format**: every failure, including security failures and unknown paths, is
   returned in the `ApiResponse` envelope with a stable `error.code`.
 
@@ -129,6 +129,22 @@ POST /api/v1/problems  { inputLatex, imageId }   → a problem with source IMAGE
   for the API. How accurately it reads handwriting is unknown.
 - **Not connected to the frontend.**
 
+## What exists after Phase 7
+
+- **Practice.** The engine generates questions on six topics at three difficulties, with
+  answers it has computed and verified, and marks a student's answer by mathematics, not
+  by text. The backend stores sets and attempts, hides each answer until the question is
+  solved or three attempts have been used, and reports progress per topic.
+- **Graphs.** The engine samples a function of one variable over a range; the backend
+  passes that on. Drawing is left to the client.
+- **Formula reference.** A page in the frontend (`/formulas`) with a curated, searchable
+  list of standard formulas. It is static data and needs no sign-in.
+- **History** has no new code: it is the existing lists of problems, their solutions,
+  tutor sessions and practice sets.
+
+Of these, only the formula reference is usable in the browser. The rest waits for the
+frontend to gain sign-in.
+
 ## Math engine layout
 
 ```
@@ -138,6 +154,9 @@ math-engine/app
 └── services/
     ├── latex.py         LaTeX → SymPy, with the input checks
     ├── operations.py    one handler per operation; `compute` and `inspect` are the entry points
+    ├── practice.py      question templates, and marking of answers
+    ├── plotting.py      sampling a function for a graph
+    ├── tasks.py         the named tasks a worker process can run
     ├── verification.py  the independent checks
     ├── steps.py         worked steps for linear and quadratic equations
     └── worker.py        process pool that enforces the time and memory limits
@@ -186,7 +205,8 @@ com.mathmentor
 ├── tutor/        explanations of solutions, chat sessions, the engine tool
 ├── image/        uploading photos of problems and reading them as LaTeX
 ├── storage/      ImageStorage and its implementations (directory, S3)
-├── practice/     practice sets and attempts  (entities only until Phase 7)
+├── practice/     practice sets, attempts and progress
+├── graph/        sampling a function for plotting
 ├── system/       system status endpoint
 └── mathengine/   HTTP client for the Python service (health, compute)
 ```
@@ -350,6 +370,26 @@ as MinIO. The bucket is not created by the application.
 **Stored files can outlive their rows.** Deleting an image through the API removes its
 file. Deleting a user removes their image rows by cascade but not the files, and nothing
 cleans those up yet.
+
+**Practice questions come from templates, and their answers from the engine.** A
+template writes a question with random numbers; the answer is whatever `compute` returns
+for it, and a question is used only if that answer passed its independent check. No
+language model is involved, so an answer key cannot be wrong in a way the engine did not
+catch. The price is variety: six topics, a handful of question shapes each.
+
+**Answers are marked mathematically.** `x = 2.5` and `x = 5/2` are the same answer;
+solutions may come in any order; an antiderivative may differ from the engine's by a
+constant. For "expand" and "factor" being equal is not enough: the answer must actually
+be expanded, or actually be a complete factorisation. An answer the engine cannot read is
+reported as an error and does not use up an attempt.
+
+**An answer is revealed after three attempts or on solving.** Until then the API never
+returns it, in any response. A question takes at most ten answers.
+
+**A variable followed by brackets is a product.** The LaTeX parser reads `x(x+1)` as a
+function call. Since named functions are not supported, the engine reads it as
+`x·(x+1)`, which also lets it read back its own printed results. `f(...)`, `g(...)` and
+`h(...)` are still treated as function names and rejected.
 
 **Not included yet, on purpose:** Redis (optional in the brief; add when rate limiting or
 caching needs it), NumPy/SciPy (add with the first operation that needs them), GitHub

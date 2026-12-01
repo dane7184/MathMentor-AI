@@ -97,6 +97,7 @@ def parse(latex: str) -> sympy.Basic:
     if not isinstance(parsed, (sympy.Expr, sympy.core.relational.Relational)):
         raise MathInputError("INVALID_LATEX", "This could not be read as mathematics. Check the notation.")
 
+    parsed = _implicit_products(parsed)
     if parsed.atoms(sympy.core.function.AppliedUndef):
         raise MathInputError(
             "UNSUPPORTED_INPUT", "Function names such as f(x) are not supported. Enter the expression itself."
@@ -114,6 +115,31 @@ def _parse_checked(source: str) -> sympy.Basic:
         raise MathInputError("INVALID_LATEX", "This could not be read as mathematics. Check the notation.") from exc
     except RecursionError as exc:
         raise MathInputError("UNSUPPORTED_INPUT", "The problem is nested too deeply.") from exc
+
+
+# Letters conventionally used to name functions; f(x) is left as a function (and rejected).
+_FUNCTION_NAMES = frozenset({"f", "g", "h"})
+
+
+def _implicit_products(parsed: sympy.Basic) -> sympy.Basic:
+    """Reads x(x + 1) as x times (x + 1).
+
+    The parser takes any letter followed by brackets to be a function call. Since named
+    functions are not supported, a variable followed by brackets is a product, which is
+    what a student writing x(x + 1) or 2x(x - 3) means.
+    """
+
+    def is_product(node: sympy.Basic) -> bool:
+        return (
+            isinstance(node, sympy.core.function.AppliedUndef)
+            and len(node.args) == 1
+            and node.func.__name__ not in _FUNCTION_NAMES
+        )
+
+    def as_product(node: sympy.Basic) -> sympy.Basic:
+        return sympy.Mul(sympy.Symbol(node.func.__name__), node.args[0], evaluate=False)
+
+    return parsed.replace(is_product, as_product)
 
 
 def _check_shape(source: str) -> None:

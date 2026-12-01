@@ -7,14 +7,12 @@ import java.util.UUID;
 import com.mathmentor.common.ApiException;
 import com.mathmentor.mathengine.MathEngineClient;
 import com.mathmentor.mathengine.MathEngineComputation;
+import com.mathmentor.mathengine.MathEngineErrors;
 import com.mathmentor.mathengine.MathEngineRejectedException;
 import com.mathmentor.mathengine.MathEngineUnavailableException;
 import com.mathmentor.problem.Problem;
 import com.mathmentor.problem.ProblemService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,8 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class SolutionService {
-
-	private static final Logger log = LoggerFactory.getLogger(SolutionService.class);
 
 	private final ProblemService problems;
 
@@ -52,12 +48,10 @@ public class SolutionService {
 			computation = this.mathEngine.compute(request.operation(), problem.getInputLatex(), request.variable());
 		}
 		catch (MathEngineRejectedException ex) {
-			throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, ex.getCode(), ex.getMessage());
+			throw MathEngineErrors.from(ex);
 		}
 		catch (MathEngineUnavailableException ex) {
-			log.warn("Math engine unavailable: {}", ex.getMessage());
-			throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "MATH_ENGINE_UNAVAILABLE",
-					"The math engine is not available right now. Try again in a moment.");
+			throw MathEngineErrors.from(ex);
 		}
 
 		Solution solution = new Solution(problem.getId(), request.operation().name());

@@ -1,6 +1,6 @@
 "use client";
 
-import { LayoutDashboard, PenLine, type LucideIcon } from "lucide-react";
+import { BookOpen, LayoutDashboard, PenLine, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 const NAV_ITEMS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/workspace", label: "Workspace", icon: PenLine },
+  { href: "/formulas", label: "Formulas", icon: BookOpen },
 ];
 
 /** Section links of the app. A row on small screens, a column in the desktop sidebar. */

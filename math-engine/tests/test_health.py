@@ -17,7 +17,7 @@ def test_health_reports_ok_with_versions():
 
     assert response.status_code == 200
     body = response.json()
-    assert body == {"status": "ok", "version": "0.3.0", "sympy_version": sympy.__version__}
+    assert body == {"status": "ok", "version": "0.4.0", "sympy_version": sympy.__version__}
 
 
 def test_health_returns_503_when_self_check_fails(monkeypatch):

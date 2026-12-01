@@ -101,6 +101,9 @@ npm run dev
   `components/`, `services/`, `lib/` and `types/`. Design-system primitives live in
   `components/ui/`. Style with the token utilities (`bg-card`, `text-muted-foreground`),
   not raw colours; tokens are defined in `app/globals.css`.
+- **The formula reference** is static data in `frontend/features/formulas/data.ts`. A
+  test typesets every entry, so a formula with invalid LaTeX fails the build; it cannot
+  check that a formula is mathematically right, so review additions by hand.
 - **Frontend tests** sit next to the file they test as `*.test.ts(x)`. jsdom cannot run
   MathLive or compute styles for KaTeX markup, so component tests replace `MathField`
   (and `Tex` where accessible names are queried) with simple stand-ins.
@@ -114,6 +117,12 @@ npm run dev
   from a check that does not repeat the computation; add that check to
   `services/verification.py` with a test that gives it a wrong answer. If no independent
   check exists, return the result unverified rather than marking it verified.
+- **Adding a practice topic**: write a template factory in `services/practice.py` (one
+  function per difficulty that returns the question as LaTeX), register it in `_TOPICS`
+  and `TOPICS`, add it to `PracticeTopic` in `schemas/compute.py`, to the backend's
+  `PracticeTopic` enum and to the `practice_sets_topic_check` constraint (new migration).
+  Templates never state an answer; `generate` gets it from `compute` and drops any
+  question whose answer is not verified.
 - **Engine errors meant for the user** are raised as `MathInputError(code, message)`.
   Computation code can be called directly in tests (`compute(...)`); only the HTTP route
   goes through the worker pool.

@@ -2,6 +2,7 @@ package com.mathmentor.mathengine;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.mathmentor.config.AppProperties;
 
 import org.springframework.http.HttpStatus;
@@ -68,6 +69,50 @@ public class MathEngineClient {
 		return inspection;
 	}
 
+	/**
+	 * Asks the engine for practice questions with verified answers.
+	 * @param topic and difficulty in the engine's spelling (lower case)
+	 * @throws MathEngineRejectedException if the engine cannot generate them
+	 * @throws MathEngineUnavailableException if the engine is unreachable, busy or failed
+	 */
+	public MathEnginePractice generatePractice(String topic, String difficulty, int count) {
+		MathEnginePractice practice = post("/v1/practice/generate", new PracticeRequest(topic, difficulty, count),
+				MathEnginePractice.class);
+		if (practice.questions().isEmpty()) {
+			throw new MathEngineUnavailableException("Math engine returned no practice questions", null);
+		}
+		return practice;
+	}
+
+	/**
+	 * Asks the engine whether an answer to a question is right.
+	 * @throws MathEngineRejectedException if the answer cannot be read as mathematics
+	 * @throws MathEngineUnavailableException if the engine is unreachable, busy or failed
+	 */
+	public MathEngineAnswerCheck checkAnswer(MathOperation operation, String questionLatex, String answerLatex,
+			String variable) {
+		MathEngineAnswerCheck check = post("/v1/practice/check",
+				new CheckRequest(operation.wireName(), questionLatex, answerLatex, variable),
+				MathEngineAnswerCheck.class);
+		if (check.correct() == null) {
+			throw new MathEngineUnavailableException("Math engine returned an empty answer check", null);
+		}
+		return check;
+	}
+
+	/**
+	 * Asks the engine to sample a function of one variable for plotting.
+	 * @throws MathEngineRejectedException if the expression cannot be plotted
+	 * @throws MathEngineUnavailableException if the engine is unreachable, busy or failed
+	 */
+	public MathEnginePlot plot(String latex, double xMin, double xMax, int points) {
+		MathEnginePlot plot = post("/v1/plot", new PlotRequest(latex, xMin, xMax, points), MathEnginePlot.class);
+		if (plot.points() == null) {
+			throw new MathEngineUnavailableException("Math engine returned an empty plot", null);
+		}
+		return plot;
+	}
+
 	private <T> T post(String path, Object body, Class<T> responseType) {
 		try {
 			return this.restClient.post()
@@ -108,6 +153,18 @@ public class MathEngineClient {
 	}
 
 	private record InspectRequest(String latex) {
+	}
+
+	private record PracticeRequest(String topic, String difficulty, int count) {
+	}
+
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	private record CheckRequest(String operation, @JsonProperty("question_latex") String questionLatex,
+			@JsonProperty("answer_latex") String answerLatex, String variable) {
+	}
+
+	private record PlotRequest(String latex, @JsonProperty("x_min") double xMin, @JsonProperty("x_max") double xMax,
+			int points) {
 	}
 
 	@JsonIgnoreProperties(ignoreUnknown = true)

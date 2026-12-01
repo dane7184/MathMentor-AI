@@ -45,6 +45,59 @@ class InspectResponse(BaseModel):
     operations: list[Operation] = Field(description="The operations that make sense for this problem.")
 
 
+PracticeTopic = Literal["linear_equations", "quadratic_equations", "expanding", "factoring", "derivatives", "integrals"]
+Difficulty = Literal["easy", "medium", "hard"]
+
+
+class PracticeRequest(BaseModel):
+    topic: PracticeTopic
+    difficulty: Difficulty
+    count: int = Field(default=5, ge=1, le=20)
+    seed: int | None = Field(default=None, description="Fix this to get the same questions again.")
+
+
+class PracticeQuestion(BaseModel):
+    question_latex: str
+    operation: Operation
+    variable: str
+    instruction: str = Field(description="What the student is asked to do.")
+    answer_latex: str = Field(description="The engine's verified answer. Keep it from the student until they answer.")
+
+
+class PracticeResponse(BaseModel):
+    topic: PracticeTopic
+    difficulty: Difficulty
+    questions: list[PracticeQuestion]
+
+
+class CheckRequest(BaseModel):
+    operation: Operation
+    question_latex: str = Field(min_length=1, max_length=10 * MAX_LATEX_LENGTH)
+    answer_latex: str = Field(min_length=1, max_length=10 * MAX_LATEX_LENGTH, description="The student's answer.")
+    variable: str | None = Field(default=None, max_length=20)
+
+
+class CheckResponse(BaseModel):
+    correct: bool
+    expected_latex: str = Field(description="The engine's own answer to the question.")
+
+
+class PlotRequest(BaseModel):
+    latex: str = Field(min_length=1, max_length=10 * MAX_LATEX_LENGTH, description="An expression in one variable.")
+    x_min: float = -10
+    x_max: float = 10
+    points: int = Field(default=300, ge=2, le=1000)
+    variable: str | None = Field(default=None, max_length=20)
+
+
+class PlotResponse(BaseModel):
+    input_latex: str
+    variable: str
+    points: list[tuple[float, float | None]] = Field(
+        description="[x, y] pairs. y is null where the expression has no real value or is off the chart."
+    )
+
+
 class ErrorDetail(BaseModel):
     code: str
     message: str

@@ -103,3 +103,60 @@ def test_inspect_reports_unreadable_input_as_422_with_a_code(client):
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "INCOMPLETE_INPUT"
+
+
+def test_generates_practice_and_checks_an_answer_through_worker_processes(client):
+    generated = client.post(
+        "/v1/practice/generate", json={"topic": "linear_equations", "difficulty": "easy", "count": 2, "seed": 4}
+    )
+    assert generated.status_code == 200
+    questions = generated.json()["questions"]
+    assert len(questions) == 2
+    question = questions[0]
+
+    right = client.post(
+        "/v1/practice/check",
+        json={
+            "operation": question["operation"],
+            "question_latex": question["question_latex"],
+            "answer_latex": question["answer_latex"],
+            "variable": "x",
+        },
+    )
+    assert right.status_code == 200
+    assert right.json() == {"correct": True, "expected_latex": question["answer_latex"]}
+
+    wrong = client.post(
+        "/v1/practice/check",
+        json={"operation": "solve", "question_latex": question["question_latex"], "answer_latex": "x = 1000"},
+    )
+    assert wrong.json()["correct"] is False
+
+    unreadable = client.post(
+        "/v1/practice/check",
+        json={"operation": "solve", "question_latex": question["question_latex"], "answer_latex": "x +"},
+    )
+    assert unreadable.status_code == 422
+    assert unreadable.json()["error"]["code"] == "INCOMPLETE_INPUT"
+
+
+def test_practice_generation_validates_its_request(client):
+    assert client.post("/v1/practice/generate", json={"topic": "geometry", "difficulty": "easy"}).status_code == 422
+    assert (
+        client.post("/v1/practice/generate", json={"topic": "derivatives", "difficulty": "easy", "count": 50}).status_code
+        == 422
+    )
+
+
+def test_plots_through_a_worker_process(client):
+    response = client.post("/v1/plot", json={"latex": r"\frac{1}{x}", "x_min": -1, "x_max": 1, "points": 3})
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "input_latex": r"\frac{1}{x}",
+        "variable": "x",
+        "points": [[-1.0, -1.0], [0.0, None], [1.0, 1.0]],
+    }
+
+    rejected = client.post("/v1/plot", json={"latex": "x=1"})
+    assert (rejected.status_code, rejected.json()["error"]["code"]) == (422, "NOT_AN_EXPRESSION")

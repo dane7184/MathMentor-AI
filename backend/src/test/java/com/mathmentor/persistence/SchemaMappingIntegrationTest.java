@@ -8,6 +8,8 @@ import com.mathmentor.practice.PracticeAttempt;
 import com.mathmentor.practice.PracticeAttemptRepository;
 import com.mathmentor.practice.PracticeSet;
 import com.mathmentor.practice.PracticeSetRepository;
+import com.mathmentor.practice.PracticeTopic;
+import com.mathmentor.mathengine.MathOperation;
 import com.mathmentor.problem.Problem;
 import com.mathmentor.problem.ProblemRepository;
 import com.mathmentor.solution.Solution;
@@ -133,9 +135,9 @@ class SchemaMappingIntegrationTest {
 	@Test
 	void practiceSetRoundTripsWithQuestionsAndAttempts() {
 		User user = newUser();
-		PracticeSet set = new PracticeSet(user.getId(), "Linear equations", Difficulty.EASY);
-		set.addQuestion("x+1=3", "x=2");
-		set.addQuestion("2x=8", "x=4");
+		PracticeSet set = new PracticeSet(user.getId(), PracticeTopic.LINEAR_EQUATIONS, Difficulty.EASY);
+		set.addQuestion(MathOperation.SOLVE, "x", "Solve for x.", "x+1=3", "x=2");
+		set.addQuestion(MathOperation.SOLVE, "x", "Solve for x.", "2x=8", "x=4");
 		UUID setId = this.practiceSets.save(set).getId();
 
 		UUID questionId = this.transaction.execute((status) -> {
@@ -163,8 +165,8 @@ class SchemaMappingIntegrationTest {
 		this.solutions.save(solution);
 		ChatSession session = this.chatSessions.save(new ChatSession(user.getId(), null, null));
 		this.chatMessages.save(new ChatMessage(session.getId(), 1, ChatRole.USER, "Hello"));
-		PracticeSet set = new PracticeSet(user.getId(), "Algebra", Difficulty.HARD);
-		set.addQuestion("x=1", "x=1");
+		PracticeSet set = new PracticeSet(user.getId(), PracticeTopic.FACTORING, Difficulty.HARD);
+		set.addQuestion(MathOperation.FACTOR, "x", "Factor completely.", "x^2-1", "(x-1)(x+1)");
 		this.practiceSets.save(set);
 
 		this.jdbcTemplate.update("DELETE FROM users WHERE id = ?", user.getId());

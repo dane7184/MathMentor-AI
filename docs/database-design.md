@@ -9,6 +9,7 @@ PostgreSQL 17. The schema is managed by Flyway migrations in
 | --------------------- | --------------------------------------------------------------- |
 | `V1__baseline.sql`    | Enables the `citext` extension                                   |
 | `V2__core_schema.sql` | All tables below                                                 |
+| `V6__practice_questions.sql` | Adds `operation`, `variable`, `instruction` to `practice_questions`; a check on `practice_sets.topic` |
 | `V5__problem_images.sql` | `problem_images`, and `problems.image_id` |
 | `V4__chat_message_position.sql` | Adds `chat_messages.position` (explicit order within a session) |
 | `V3__solution_engine_fields.sql` | Adds what the math engine returns: `solutions.input_latex`, `variable`, `verification_detail`; `solution_steps.description` |
@@ -127,17 +128,34 @@ composing a reply are not stored, only the reply.
 | `role`       | `text`    | `USER` or `ASSISTANT`                                     |
 | `content`    | `text`    |                                                          |
 
-### Created, not written to yet
+**`practice_sets`** — a set of generated questions.
 
-These have entities and repositories, and a test that round-trips them, but no feature
-produces rows until the phase noted. Expect their columns to be refined by a later
-migration when that feature is built.
+| Column       | Type   | Notes                                                        |
+| ------------ | ------ | ------------------------------------------------------------ |
+| `user_id`    | `uuid` | → `users`, cascade                                            |
+| `topic`      | `text` | `LINEAR_EQUATIONS`, `QUADRATIC_EQUATIONS`, `EXPANDING`, `FACTORING`, `DERIVATIVES`, `INTEGRALS` |
+| `difficulty` | `text` | `EASY`, `MEDIUM` or `HARD`                                    |
 
-| Table                | Purpose                                                        | Phase |
-| -------------------- | -------------------------------------------------------------- | ----- |
-| `practice_sets`      | Generated question set: `topic`, `difficulty` (`EASY`/`MEDIUM`/`HARD`) | 7 |
-| `practice_questions` | Ordered questions of a set: `position` (unique per set), `question_latex`, `answer_latex` | 7 |
-| `practice_attempts`  | A user's answer to a question: `answer_latex`, `correct`         | 7 |
+**`practice_questions`** — the ordered questions of a set.
+
+| Column            | Type      | Notes                                                 |
+| ----------------- | --------- | ----------------------------------------------------- |
+| `practice_set_id` | `uuid`    | → `practice_sets`, cascade                             |
+| `position`        | `integer` | From 1; unique per set                                 |
+| `operation`       | `text`    | What the question asks for; decides how answers are marked |
+| `variable`        | `text`    |                                                       |
+| `instruction`     | `text`    | What the student is asked to do                        |
+| `question_latex`  | `text`    |                                                       |
+| `answer_latex`    | `text`    | The engine's verified answer. Never sent before it is revealed |
+
+**`practice_attempts`** — one row per answer given.
+
+| Column         | Type      | Notes                                                    |
+| -------------- | --------- | -------------------------------------------------------- |
+| `question_id`  | `uuid`    | → `practice_questions`, cascade. Indexed with `created_at` |
+| `user_id`      | `uuid`    | → `users`, cascade                                        |
+| `answer_latex` | `text`    | What the student entered                                  |
+| `correct`      | `boolean` | The engine's verdict                                      |
 
 ## Notes
 

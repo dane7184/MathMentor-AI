@@ -114,3 +114,33 @@ def test_refuses_astronomically_large_powers_instead_of_computing_them():
     with pytest.raises(MathInputError) as error:
         normalize(parse(r"9^{9^{9}}"))
     assert error.value.code == "CANNOT_COMPUTE"
+
+
+def test_a_variable_followed_by_brackets_is_a_product():
+    assert parsed(r"x(x+1)") == x * (x + 1)
+    assert parsed(r"2x\left(x-3\right)=0").lhs == 2 * x * (x - 3)
+    assert parsed(r"y(x+1)") == y * (x + 1)
+    assert parsed(r"x(x(x+1))") == x * (x * (x + 1))
+
+
+def test_named_functions_are_still_rejected():
+    for source in (r"f(x)", r"g(x)=2x", r"x(a, b)"):
+        with pytest.raises(MathInputError) as error:
+            parse(source)
+        assert error.value.code == "UNSUPPORTED_INPUT"
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        x**2 * (x * sympy.cos(x) + 3 * sympy.sin(x)),
+        4 * x * (2 * sympy.log(x) + 1),
+        (3 * x - 1) * sympy.exp(3 * x) / 9,
+        x * sympy.sin(3 * x) / 3 + sympy.cos(3 * x) / 9,
+        4 * (-x**2 - x + 1) / (x**4 + 2 * x**2 + 1),
+        sympy.sqrt(x + 1) / (x - 2),
+        sympy.Abs(x - 2) + sympy.Rational(5, 3),
+    ],
+)
+def test_reads_back_what_the_engine_itself_prints(expression):
+    assert sympy.simplify(parsed(sympy.latex(expression)) - expression) == 0
