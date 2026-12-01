@@ -6,11 +6,15 @@ WORKDIR /workspace
 # Resolve dependencies first so this layer is reused until the build files change.
 COPY gradlew settings.gradle build.gradle ./
 COPY gradle gradle
-RUN chmod +x gradlew && ./gradlew --no-daemon dependencies > /dev/null
+# The cache mount keeps Gradle itself and downloaded dependencies between builds, so the
+# Gradle distribution is fetched once instead of on every change to the build files.
+RUN --mount=type=cache,target=/root/.gradle \
+    chmod +x gradlew && ./gradlew --no-daemon dependencies > /dev/null
 
 COPY src src
 # Tests run in CI / locally (they need Docker for Testcontainers), not in the image build.
-RUN ./gradlew --no-daemon bootJar -x test
+RUN --mount=type=cache,target=/root/.gradle \
+    ./gradlew --no-daemon bootJar -x test
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app

@@ -207,6 +207,7 @@ com.mathmentor
 ├── storage/      ImageStorage and its implementations (directory, S3)
 ├── practice/     practice sets, attempts and progress
 ├── graph/        sampling a function for plotting
+├── ratelimit/    per-minute request limits
 ├── system/       system status endpoint
 └── mathengine/   HTTP client for the Python service (health, compute)
 ```
@@ -259,8 +260,13 @@ cookies involved, CSRF protection is switched off in the backend.
 **Other users' data is "not found", not "forbidden".** Lookups are scoped to the caller,
 so the API does not reveal whether an id belonging to someone else exists.
 
-**No rate limiting yet.** Login and registration are not throttled. This must be added
-before the API is exposed publicly (it is the reason Redis is in the brief).
+**Rate limiting is per minute and in memory.** `RateLimitFilter` limits sign-in endpoints
+per client address, and the endpoints that call the language model or the math engine per
+user; reads are not limited. Counters live in the backend process, which is correct for
+one instance only. Running several needs a shared store such as Redis, which is why it is
+in the brief. Behind the production proxy the client address comes from
+`X-Forwarded-For` (`FORWARD_HEADERS_STRATEGY=native`); exposed directly, that setting must
+stay off or clients could forge their address.
 
 **UI primitives are written in the shadcn/ui style, by hand.** `components/ui/` uses the
 same building blocks as shadcn/ui (class-variance-authority, tailwind-merge, Radix Slot)
@@ -391,6 +397,9 @@ function call. Since named functions are not supported, the engine reads it as
 `x·(x+1)`, which also lets it read back its own printed results. `f(...)`, `g(...)` and
 `h(...)` are still treated as function names and rejected.
 
-**Not included yet, on purpose:** Redis (optional in the brief; add when rate limiting or
-caching needs it), NumPy/SciPy (add with the first operation that needs them), GitHub
-Actions (Phase 8).
+**Production is the same containers behind a proxy.** `docker-compose.prod.yml` adds Caddy,
+which terminates TLS, serves the web application and passes `/api/v1/*` to the backend.
+Nothing else publishes a port. See [deployment.md](deployment.md).
+
+**Not included, on purpose:** Redis (add when a second backend instance needs shared rate
+limits), NumPy/SciPy (add with the first operation that needs them).

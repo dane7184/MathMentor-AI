@@ -1,0 +1,126 @@
+# Production stack. Used on its own, not together with docker-compose.yml:
+#
+#   docker compose -f docker-compose.prod.yml --env-file .env up -d
+#
+# Differences from the development file: a reverse proxy terminates TLS and is the only
+# service reachable from outside; PostgreSQL, the math engine, the backend and the frontend
+# publish no ports; images come from a registry by default. See docs/deployment.md.
+name: mathmentor-prod
+
+services:
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env (the public host name, e.g. mathmentor.example.com)}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ./infrastructure/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates and their private keys. Losing this volume means requesting new ones.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  math-engine:
+    image: ${IMAGE_REGISTRY:?Set IMAGE_REGISTRY in .env (e.g. ghcr.io/your-account)}/mathmentor-math-engine:${IMAGE_TAG:-latest}
+    build: ./math-engine
+    restart: unless-stopped
+    environment:
+      MATH_ENGINE_LOG_LEVEL: ${MATH_ENGINE_LOG_LEVEL:-INFO}
+      MATH_ENGINE_COMPUTE_TIMEOUT_SECONDS: ${MATH_ENGINE_COMPUTE_TIMEOUT_SECONDS:-10}
+      MATH_ENGINE_COMPUTE_WORKERS: ${MATH_ENGINE_COMPUTE_WORKERS:-2}
+      MATH_ENGINE_COMPUTE_MEMORY_LIMIT_MB: ${MATH_ENGINE_COMPUTE_MEMORY_LIMIT_MB:-1024}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  backend:
+    image: ${IMAGE_REGISTRY}/mathmentor-backend:${IMAGE_TAG:-latest}
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      DATABASE_USERNAME: ${POSTGRES_USER}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+      MATH_ENGINE_URL: http://math-engine:8000
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      # Requests arrive through the proxy, which reports the real client address.
+      FORWARD_HEADERS_STRATEGY: native
+      CORS_ALLOWED_ORIGINS: https://${DOMAIN}
+      LLM_PROVIDER: ${LLM_PROVIDER:-none}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-claude-opus-5-5}
+      LLM_VISION_MODEL: ${LLM_VISION_MODEL:-}
+      LLM_EFFORT: ${LLM_EFFORT:-medium}
+      LLM_REFUSAL_FALLBACK: ${LLM_REFUSAL_FALLBACK:-true}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      RATE_LIMIT_AUTH_PER_MINUTE: ${RATE_LIMIT_AUTH_PER_MINUTE:-20}
+      RATE_LIMIT_AI_PER_MINUTE: ${RATE_LIMIT_AI_PER_MINUTE:-20}
+      RATE_LIMIT_COMPUTE_PER_MINUTE: ${RATE_LIMIT_COMPUTE_PER_MINUTE:-60}
+      STORAGE_TYPE: ${STORAGE_TYPE:-filesystem}
+      STORAGE_DIRECTORY: /data/images
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-}
+      STORAGE_REGION: ${STORAGE_REGION:-us-east-1}
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-}
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:-}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:-}
+    volumes:
+      - image-data:/data/images
+    depends_on:
+      postgres:
+        condition: service_healthy
+      math-engine:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  frontend:
+    image: ${IMAGE_REGISTRY}/mathmentor-frontend:${IMAGE_TAG:-latest}
+    build: ./frontend
+    restart: unless-stopped
+    environment:
+      BACKEND_INTERNAL_URL: http://backend:8080
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  image-data:
+  caddy-data:
+  caddy-config:

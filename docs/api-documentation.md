@@ -42,6 +42,7 @@ of field name to message. Use `error.code` in code; `message` is for people.
 | 503  | `AI_UNAVAILABLE`        | The model could not be reached or gave an unusable answer. Retry later |
 | 405  | `METHOD_NOT_ALLOWED`    | The path exists but not with this method                |
 | 409  | `EMAIL_TAKEN`           | Registering an address that already has an account      |
+| 429  | `RATE_LIMITED`          | Too many requests; wait for the seconds in the `Retry-After` header |
 | 500  | `INTERNAL_ERROR`        | Unexpected failure; details are in the server log only  |
 
 ### Authentication

@@ -22,6 +22,11 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  # Set to "native" behind a reverse proxy, so the client's address and scheme are taken
+  # from the X-Forwarded-* headers the proxy sets. Leave as "none" when exposed directly:
+  # otherwise any client could forge its address.
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
+  shutdown: graceful
 
 management:
   endpoints:
@@ -58,6 +63,12 @@ mathmentor:
     # If the provider's safety filter declines a request, let it retry on its
     # recommended fallback model. Turn off for a model that does not support this.
     refusal-fallback: ${LLM_REFUSAL_FALLBACK:true}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    # Requests per minute. Sign-in is counted per client address, the others per user.
+    auth-per-minute: ${RATE_LIMIT_AUTH_PER_MINUTE:20}
+    ai-per-minute: ${RATE_LIMIT_AI_PER_MINUTE:20}
+    compute-per-minute: ${RATE_LIMIT_COMPUTE_PER_MINUTE:60}
   storage:
     # Where uploaded images are kept: "filesystem" (a directory) or "s3" (S3-compatible).
     type: ${STORAGE_TYPE:filesystem}

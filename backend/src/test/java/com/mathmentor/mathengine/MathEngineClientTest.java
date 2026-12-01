@@ -57,7 +57,8 @@ class MathEngineClientTest {
 				new AppProperties.Ai(AppProperties.Ai.Provider.NONE, null, "claude-opus-5-5", null, "medium", 8000,
 						Duration.ofSeconds(30), 0, true, null),
 				new AppProperties.Storage(AppProperties.Storage.Type.FILESYSTEM, "build/test-images",
-						new AppProperties.Storage.S3(null, null, null, null, null))));
+						new AppProperties.Storage.S3(null, null, null, null, null)),
+				new AppProperties.RateLimit(false, 20, 20, 60)));
 	}
 
 	private MathEngineClient client() {

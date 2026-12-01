@@ -7,8 +7,10 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
 import com.mathmentor.config.AppProperties;
+import com.mathmentor.ratelimit.RateLimitFilter;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -28,6 +30,7 @@ import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -45,7 +48,7 @@ public class SecurityConfig {
 
 	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http, ApiSecurityErrorHandler errorHandler,
-			JwtAuthenticationConverter jwtAuthenticationConverter) throws Exception {
+			JwtAuthenticationConverter jwtAuthenticationConverter, RateLimitFilter rateLimitFilter) throws Exception {
 		http
 			// No cookies or sessions are used, so there is nothing for CSRF to exploit.
 			.csrf(AbstractHttpConfigurer::disable)
@@ -62,8 +65,21 @@ public class SecurityConfig {
 				.authenticationEntryPoint(errorHandler)
 				.accessDeniedHandler(errorHandler))
 			.exceptionHandling((exceptions) -> exceptions.authenticationEntryPoint(errorHandler)
-				.accessDeniedHandler(errorHandler));
+				.accessDeniedHandler(errorHandler))
+			// After the bearer token is read, so limits can be applied per user.
+			.addFilterAfter(rateLimitFilter, BearerTokenAuthenticationFilter.class);
 		return http.build();
+	}
+
+	/**
+	 * The rate limit filter belongs to the security chain only. Without this, Spring Boot
+	 * would also register it as a plain servlet filter and it would count requests twice.
+	 */
+	@Bean
+	FilterRegistrationBean<RateLimitFilter> rateLimitFilterRegistration(RateLimitFilter filter) {
+		FilterRegistrationBean<RateLimitFilter> registration = new FilterRegistrationBean<>(filter);
+		registration.setEnabled(false);
+		return registration;
 	}
 
 	@Bean

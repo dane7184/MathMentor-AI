@@ -3,9 +3,13 @@
 An AI mathematics tutor that teaches students how to solve problems step by step, with
 results computed and verified by a symbolic math engine rather than invented by an LLM.
 
-> **Status: Phase 7 (learning features).** The math engine solves problems written in
-> LaTeX, checks each result independently, generates practice questions, marks answers
-> and samples functions for graphs. A language model explains the engine's steps, chats
+> **Status: Phase 8 (finalisation).** Tests run in CI on every push, releases publish
+> Docker images, and there is a production setup with TLS and rate limiting
+> ([docs/deployment.md](docs/deployment.md)).
+>
+> What the product does: the math engine solves problems written in LaTeX, checks each
+> result independently, generates practice questions, marks answers and samples functions
+> for graphs. A language model explains the engine's steps, chats
 > with students and reads photos of problems. The backend exposes all of this as an
 > authenticated API. Everything that needs the model is off until an API key is
 > configured, and none of that has been run against a real model yet.
@@ -31,10 +35,13 @@ Browser ──> Next.js frontend (3000)
 | `frontend/`       | Next.js 16 (App Router), TypeScript, Tailwind CSS 4, MathLive, KaTeX |
 | `backend/`        | Spring Boot 4.2, Java 21, Gradle, JPA, Flyway            |
 | `math-engine/`    | FastAPI + SymPy microservice, called only by the backend |
-| `infrastructure/` | Shared infrastructure files                              |
+| `infrastructure/` | Reverse proxy configuration for production               |
+| `scripts/`        | `smoke_test.py`: end-to-end check of a running stack     |
+| `.github/workflows/` | CI on every push; image publishing on version tags    |
 | `docs/`           | Architecture, database, API and development docs         |
 
-More detail: [docs/architecture.md](docs/architecture.md).
+More detail: [docs/architecture.md](docs/architecture.md). Running it on a server:
+[docs/deployment.md](docs/deployment.md).
 
 ## Quick start (Docker)
 
@@ -97,7 +104,13 @@ All configuration comes from `.env` (see [.env.example](.env.example)).
 Set `LLM_PROVIDER=anthropic` and `LLM_API_KEY=<your key>` in `.env`, then
 `docker compose up -d backend`. Each explanation, each chat reply and each uploaded photo
 is a paid API call, and the API has no rate limiting yet, so do not expose it publicly
-with a key configured.
+with a key configured unless the rate limits below suit you.
+
+### Rate limits
+
+Sign-in endpoints are limited per client address, and the endpoints that call the language
+model or the math engine per user (`RATE_LIMIT_*` in `.env.example`; 20, 20 and 60 requests
+a minute by default). Over the limit the API answers `429` with `Retry-After`.
 
 ## Running tests
 
@@ -113,7 +126,12 @@ python -m venv .venv
 
 # Frontend
 cd frontend && npm ci && npm run lint && npm run typecheck && npm test && npm run build
+
+# The whole stack, once it is running (docker compose up)
+python scripts/smoke_test.py
 ```
+
+CI runs all of these on every push and pull request.
 
 Running each service without Docker is covered in
 [docs/development-guide.md](docs/development-guide.md).
@@ -128,4 +146,8 @@ Running each service without Docker is covered in
 6. **Image recognition** – done
 7. **Learning features** (history, practice, formula assistant, graphs) – done in the API;
    in the browser only the formula reference
-8. Finalization (tests, CI/CD, production deployment)
+8. **Finalization** (tests, CI/CD, production deployment) – done
+
+Not on the roadmap and not built: sign-in pages and the screens that would let the web
+application use solving, the tutor, photos, practice and graphs. See "Known limits" in
+[docs/deployment.md](docs/deployment.md).

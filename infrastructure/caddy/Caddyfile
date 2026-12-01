@@ -1,0 +1,33 @@
+# Reverse proxy for production. Caddy obtains and renews the TLS certificate for {$DOMAIN}
+# by itself (Let's Encrypt), which needs ports 80 and 443 reachable from the internet and
+# DNS for the domain pointing at this server. For "localhost" it issues a certificate from
+# its own local authority instead.
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		# Browsers must use HTTPS for this site for the next year.
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# The backend's REST API. Nothing else of the backend is public: its health and info
+	# endpoints stay inside the Docker network.
+	@api path /api/v1/*
+	handle @api {
+		request_body {
+			# A little above the backend's own 6 MB upload limit.
+			max_size 7MB
+		}
+		reverse_proxy backend:8080
+	}
+
+	# Everything else is the web application.
+	handle {
+		reverse_proxy frontend:3000
+	}
+}

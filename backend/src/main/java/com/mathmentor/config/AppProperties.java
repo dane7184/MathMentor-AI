@@ -21,7 +21,8 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties(prefix = "mathmentor")
 public record AppProperties(@NotNull @Valid MathEngine mathEngine, @NotNull @Valid Cors cors,
-		@NotNull @Valid Security security, @NotNull @Valid Ai ai, @NotNull @Valid Storage storage) {
+		@NotNull @Valid Security security, @NotNull @Valid Ai ai, @NotNull @Valid Storage storage,
+		@NotNull @Valid RateLimit rateLimit) {
 
 	public record MathEngine(@NotBlank String baseUrl, @NotNull Duration connectTimeout,
 			@NotNull Duration readTimeout) {
@@ -71,6 +72,17 @@ public record AppProperties(@NotNull @Valid MathEngine mathEngine, @NotNull @Val
 			return this.provider == Provider.NONE || (this.apiKey != null && !this.apiKey.isBlank());
 		}
 
+	}
+
+	/**
+	 * Request limits per minute. See RateLimitFilter for what each one covers.
+	 *
+	 * @param authPerMinute sign-in endpoints, per client address
+	 * @param aiPerMinute endpoints that call the language model, per user
+	 * @param computePerMinute endpoints that call the math engine, per user
+	 */
+	public record RateLimit(boolean enabled, @Min(1) int authPerMinute, @Min(1) int aiPerMinute,
+			@Min(1) int computePerMinute) {
 	}
 
 	/**

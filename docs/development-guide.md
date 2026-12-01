@@ -93,6 +93,12 @@ npm run dev
   Docker (git-ignored), and in the `image-data` volume in Compose. Tests replace the
   vision model with `@MockitoBean VisionModel` and write to `build/test-images`.
   `S3ImageStorageTest` starts MinIO in a container.
+- **Rate limiting** is switched off in tests (`src/test/resources/application.properties`),
+  because they register many users from one address. When adding an endpoint that calls
+  the language model or the math engine, add its path to `RateLimitFilter`.
+- **CI** (`.github/workflows/ci.yml`) runs the three test suites, then builds the images,
+  starts the stack and runs `scripts/smoke_test.py`. Run that script locally after
+  `docker compose up` to check a change end to end.
 - **Configuration** is read from environment variables. Add new ones to `.env.example`,
   `docker-compose.yml` and the README table.
 - **Frontend**: Next.js 16 differs from older versions (Cache Components are enabled).
